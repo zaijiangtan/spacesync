@@ -1,0 +1,380 @@
+import { create } from 'zustand';
+import { normalizeErrorMessage, setFaultInjection } from '@/api/client';
+import { mockGetBootstrap } from '@/api/mockServer';
+import { spaceApi } from '@/api/services';
+import { DEFAULT_DEMO_DATE, DEFAULT_DEMO_TIME, MOCK_USERS } from '@/config/rules';
+import { formatMinutesToTime, parseTimeToMinutes, shiftDate } from '@/lib/time';
+import type { BookingDraft, Reservation, ReservationLog, Room, User } from '@/types/domain';
+
+export type ToastType = 'success' | 'error' | 'info' | 'warning';
+
+export interface ToastMessage {
+  id: string;
+  type: ToastType;
+  title: string;
+  description?: string;
+}
+
+interface SpaceState {
+  rooms: Room[];
+  reservations: Reservation[];
+  logs: ReservationLog[];
+  currentUser: User;
+  selectedDate: string;
+  demoDate: string;
+  demoTime: string;
+  faultInjection: boolean;
+  isLoading: boolean;
+  isMutating: boolean;
+  error: string | null;
+  initialized: boolean;
+  toasts: ToastMessage[];
+
+  // Actions
+  initialize: (force?: boolean) => Promise<void>;
+  refreshData: () => Promise<void>;
+  setCurrentUser: (userId: string) => void;
+  setSelectedDate: (date: string) => void;
+  toggleFaultInjection: (enabled: boolean) => void;
+  advanceDemoTime: (minutes: number) => Promise<void>;
+  setDemoClock: (date: string, time: string) => Promise<void>;
+  resetDemoData: () => Promise<void>;
+
+  createBooking: (draft: BookingDraft) => Promise<Reservation>;
+  rescheduleBooking: (
+    id: string,
+    draft: Omit<BookingDraft, 'excludeReservationId'>,
+  ) => Promise<Reservation>;
+  approveBooking: (id: string) => Promise<void>;
+  rejectBooking: (id: string, reason: string) => Promise<void>;
+  cancelBooking: (id: string) => Promise<void>;
+  checkInBooking: (id: string, code: string) => Promise<void>;
+  completeBooking: (id: string) => Promise<void>;
+  runAutoReleaseScan: () => Promise<number>;
+
+  pushToast: (toast: Omit<ToastMessage, 'id'>) => void;
+  dismissToast: (id: string) => void;
+}
+
+function makeToastId(): string {
+  return `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+export const useSpaceStore = create<SpaceState>((set, get) => ({
+  rooms: [],
+  reservations: [],
+  logs: [],
+  currentUser: MOCK_USERS[0],
+  selectedDate: DEFAULT_DEMO_DATE,
+  demoDate: DEFAULT_DEMO_DATE,
+  demoTime: DEFAULT_DEMO_TIME,
+  faultInjection: false,
+  isLoading: false,
+  isMutating: false,
+  error: null,
+  initialized: false,
+  toasts: [],
+
+  pushToast: (toast) => {
+    const id = makeToastId();
+    set((state) => ({ toasts: [...state.toasts, { ...toast, id }].slice(-4) }));
+    if (typeof window !== 'undefined') {
+      window.setTimeout(() => {
+        get().dismissToast(id);
+      }, 4200);
+    }
+  },
+
+  dismissToast: (id) => {
+    set((state) => ({ toasts: state.toasts.filter((t) => t.id !== id) }));
+  },
+
+  initialize: async (force = false) => {
+    if (get().initialized && !force) return;
+    set({ isLoading: true, error: null });
+    try {
+      const db = await spaceApi.bootstrap({ delayMs: 140 });
+      set({
+        rooms: db.rooms,
+        reservations: db.reservations,
+        logs: db.logs,
+        demoDate: db.demoDate,
+        demoTime: db.demoTime,
+        selectedDate: get().initialized ? get().selectedDate : db.demoDate,
+        isLoading: false,
+        initialized: true,
+      });
+    } catch (err) {
+      set({ isLoading: false, error: normalizeErrorMessage(err) });
+    }
+  },
+
+  refreshData: async () => {
+    set({ isLoading: true, error: null });
+    try {
+      const db = await spaceApi.bootstrap({ delayMs: 160 });
+      set({
+        rooms: db.rooms,
+        reservations: db.reservations,
+        logs: db.logs,
+        demoDate: db.demoDate,
+        demoTime: db.demoTime,
+        isLoading: false,
+        initialized: true,
+      });
+    } catch (err) {
+      const message = normalizeErrorMessage(err);
+      set({ isLoading: false, error: message });
+      get().pushToast({ type: 'error', title: '刷新数据失败', description: message });
+    }
+  },
+
+  setCurrentUser: (userId) => {
+    const found = MOCK_USERS.find((u) => u.id === userId);
+    if (!found) return;
+    set({ currentUser: found });
+    get().pushToast({
+      type: 'info',
+      title: `已切换视角：${found.name}`,
+      description: found.role === 'admin' ? '当前拥有审批、驳回与巡检权限' : '当前为普通预约者视角',
+    });
+  },
+
+  setSelectedDate: (date) => set({ selectedDate: date }),
+
+  toggleFaultInjection: (enabled) => {
+    setFaultInjection(enabled);
+    set({ faultInjection: enabled });
+    get().pushToast({
+      type: enabled ? 'warning' : 'success',
+      title: enabled ? '已开启故障注入' : '已恢复正常接口',
+      description: enabled ? '后续 API 请求将返回模拟 500 错误' : '所有操作恢复正常响应',
+    });
+  },
+
+  advanceDemoTime: async (minutes) => {
+    const { demoDate, demoTime } = get();
+    const current = parseTimeToMinutes(demoTime) ?? 0;
+    let total = current + minutes;
+    let nextDate = demoDate;
+    while (total >= 24 * 60) {
+      total -= 24 * 60;
+      nextDate = shiftDate(nextDate, 1);
+    }
+    while (total < 0) {
+      total += 24 * 60;
+      nextDate = shiftDate(nextDate, -1);
+    }
+    const nextTime = formatMinutesToTime(total);
+    await get().setDemoClock(nextDate, nextTime);
+  },
+
+  setDemoClock: async (date, time) => {
+    try {
+      await spaceApi.updateDemoClock(date, time);
+      set({ demoDate: date, demoTime: time });
+      get().pushToast({
+        type: 'info',
+        title: `演示时间已调整为 ${date} ${time}`,
+        description: '签到窗口与超时释放扫描将按此时间判定',
+      });
+    } catch (err) {
+      get().pushToast({
+        type: 'error',
+        title: '调整时间失败',
+        description: normalizeErrorMessage(err),
+      });
+    }
+  },
+
+  resetDemoData: async () => {
+    set({ isLoading: true, error: null });
+    try {
+      setFaultInjection(false);
+      const db = await spaceApi.resetDemo();
+      set({
+        rooms: db.rooms,
+        reservations: db.reservations,
+        logs: db.logs,
+        demoDate: db.demoDate,
+        demoTime: db.demoTime,
+        selectedDate: db.demoDate,
+        faultInjection: false,
+        isLoading: false,
+      });
+      get().pushToast({
+        type: 'success',
+        title: '演示数据已重置',
+        description: '已恢复 6 间场地与初始预约记录',
+      });
+    } catch (err) {
+      const msg = normalizeErrorMessage(err);
+      set({ isLoading: false, error: msg });
+      get().pushToast({ type: 'error', title: '重置失败', description: msg });
+    }
+  },
+
+  createBooking: async (draft) => {
+    set({ isMutating: true });
+    try {
+      const created = await spaceApi.createReservation(draft, get().currentUser);
+      const db = mockGetBootstrap();
+      set({ reservations: db.reservations, logs: db.logs, isMutating: false });
+      get().pushToast({
+        type: 'success',
+        title: created.status === 'approved' ? '预约成功（自动通过）' : '预约申请已提交',
+        description: `${created.date} ${created.startTime}–${created.endTime} · 签到码 ${created.checkInCode}`,
+      });
+      return created;
+    } catch (err) {
+      set({ isMutating: false });
+      const msg = normalizeErrorMessage(err);
+      get().pushToast({ type: 'error', title: '提交预约失败', description: msg });
+      throw err;
+    }
+  },
+
+  rescheduleBooking: async (id, draft) => {
+    set({ isMutating: true });
+    try {
+      const updated = await spaceApi.rescheduleReservation(id, draft, get().currentUser);
+      const db = mockGetBootstrap();
+      set({ reservations: db.reservations, logs: db.logs, isMutating: false });
+      get().pushToast({
+        type: 'success',
+        title: '改期成功',
+        description: `新时段 ${updated.date} ${updated.startTime}–${updated.endTime}（已排除原预约冲突）`,
+      });
+      return updated;
+    } catch (err) {
+      set({ isMutating: false });
+      const msg = normalizeErrorMessage(err);
+      get().pushToast({ type: 'error', title: '改期失败', description: msg });
+      throw err;
+    }
+  },
+
+  approveBooking: async (id) => {
+    set({ isMutating: true });
+    try {
+      await spaceApi.approveReservation(id, get().currentUser);
+      const db = mockGetBootstrap();
+      set({ reservations: db.reservations, logs: db.logs, isMutating: false });
+      get().pushToast({
+        type: 'success',
+        title: '已审批通过',
+        description: '场地时间槽已正式锁定',
+      });
+    } catch (err) {
+      set({ isMutating: false });
+      get().pushToast({
+        type: 'error',
+        title: '审批失败',
+        description: normalizeErrorMessage(err),
+      });
+      throw err;
+    }
+  },
+
+  rejectBooking: async (id, reason) => {
+    set({ isMutating: true });
+    try {
+      await spaceApi.rejectReservation(id, reason, get().currentUser);
+      const db = mockGetBootstrap();
+      set({ reservations: db.reservations, logs: db.logs, isMutating: false });
+      get().pushToast({ type: 'warning', title: '已驳回预约', description: '时间槽已自动释放' });
+    } catch (err) {
+      set({ isMutating: false });
+      get().pushToast({
+        type: 'error',
+        title: '驳回失败',
+        description: normalizeErrorMessage(err),
+      });
+      throw err;
+    }
+  },
+
+  cancelBooking: async (id) => {
+    set({ isMutating: true });
+    try {
+      await spaceApi.cancelReservation(id, get().currentUser);
+      const db = mockGetBootstrap();
+      set({ reservations: db.reservations, logs: db.logs, isMutating: false });
+      get().pushToast({ type: 'info', title: '已取消预约', description: '场地时间槽已释放' });
+    } catch (err) {
+      set({ isMutating: false });
+      get().pushToast({
+        type: 'error',
+        title: '取消失败',
+        description: normalizeErrorMessage(err),
+      });
+      throw err;
+    }
+  },
+
+  checkInBooking: async (id, code) => {
+    set({ isMutating: true });
+    try {
+      await spaceApi.checkInReservation(id, code, get().currentUser);
+      const db = mockGetBootstrap();
+      set({ reservations: db.reservations, logs: db.logs, isMutating: false });
+      get().pushToast({
+        type: 'success',
+        title: '签到核销成功',
+        description: '场地状态已更新为使用中',
+      });
+    } catch (err) {
+      set({ isMutating: false });
+      get().pushToast({
+        type: 'error',
+        title: '签到失败',
+        description: normalizeErrorMessage(err),
+      });
+      throw err;
+    }
+  },
+
+  completeBooking: async (id) => {
+    set({ isMutating: true });
+    try {
+      await spaceApi.completeReservation(id, get().currentUser);
+      const db = mockGetBootstrap();
+      set({ reservations: db.reservations, logs: db.logs, isMutating: false });
+      get().pushToast({ type: 'success', title: '已结束归档', description: '使用率统计已刷新' });
+    } catch (err) {
+      set({ isMutating: false });
+      get().pushToast({
+        type: 'error',
+        title: '操作失败',
+        description: normalizeErrorMessage(err),
+      });
+      throw err;
+    }
+  },
+
+  runAutoReleaseScan: async () => {
+    set({ isMutating: true });
+    try {
+      const result = await spaceApi.runAutoRelease();
+      const db = mockGetBootstrap();
+      set({ reservations: db.reservations, logs: db.logs, isMutating: false });
+      get().pushToast({
+        type: result.count > 0 ? 'warning' : 'info',
+        title:
+          result.count > 0
+            ? `已自动释放 ${result.count} 条超时预约`
+            : '巡检完成：暂无超时未签到预约',
+        description: result.count > 0 ? '对应时间槽已重新开放预约' : '所有已通过预约均在有效期内',
+      });
+      return result.count;
+    } catch (err) {
+      set({ isMutating: false });
+      get().pushToast({
+        type: 'error',
+        title: '巡检失败',
+        description: normalizeErrorMessage(err),
+      });
+      throw err;
+    }
+  },
+}));
