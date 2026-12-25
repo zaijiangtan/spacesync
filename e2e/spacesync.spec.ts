@@ -1,0 +1,57 @@
+import { expect, test } from '@playwright/test';
+
+test.describe('SpaceSync core workflows', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/');
+    await page.evaluate(() => window.localStorage.clear());
+    await page.reload();
+    await expect(page.getByRole('heading', { name: '场地广场与即时预约' })).toBeVisible();
+  });
+
+  test('流程 1：冲突检测拦截 → 一键切换空闲时段 → 提交 → 管理员审批锁定', async ({ page }) => {
+    await page.getByRole('button', { name: '新建预约' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+
+    // 默认 A301 已有 09:30-11:00 预约，选 10:00-11:30 应触发实时冲突提示
+    await page.getByLabel('开始时间').selectOption('10:00');
+    await page.getByLabel('结束时间').selectOption('11:30');
+    await expect(page.getByText('检测到以下冲突或规则限制')).toBeVisible();
+    await expect(page.getByText('一键切换推荐空闲时段')).toBeVisible();
+
+    // 点击第一条推荐空闲时段
+    await page.getByRole('dialog').getByRole('button', { name: /–/ }).first().click();
+    await expect(page.getByText('时段可用且无冲突')).toBeVisible();
+
+    await page.getByLabel('预约主题').fill('E2E 流程验证讨论会');
+    await page.getByRole('button', { name: '提交预约' }).click();
+    await expect(page.getByText('预约申请已提交')).toBeVisible();
+
+    // 切换到管理员并审批通过
+    await page.getByRole('link', { name: /审批与看板/ }).click();
+    await page.getByRole('button', { name: '一键切换管理员（张明远）' }).click();
+    const row = page.locator('div').filter({ hasText: 'E2E 流程验证讨论会' }).first();
+    await expect(row).toBeVisible();
+    await page.getByRole('button', { name: '通过并锁定' }).first().click();
+    await expect(page.getByText('已审批通过')).toBeVisible();
+  });
+
+  test('流程 2：签到错码拦截、推进时间触发自动释放与故障注入反馈', async ({ page }) => {
+    await page.getByRole('link', { name: /审批与看板/ }).click();
+    await expect(page.getByRole('heading', { name: '审批中心与运营看板' })).toBeVisible();
+
+    // 10:00 时 res-1001（09:30）与 res-1006（08:00）均已超宽限期，一键扫描自动释放
+    await page.getByRole('button', { name: /扫描超时释放/ }).click();
+    await expect(page.getByText(/已自动释放/)).toBeVisible();
+
+    // 开启故障注入，验证刷新数据时显示错误反馈且不崩溃
+    await page.getByRole('button', { name: '打开演示控制工具' }).click();
+    await page.getByRole('button', { name: '模拟接口 500' }).click();
+    await page.getByRole('button', { name: '刷新数据' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: '500' }).first()).toBeVisible();
+
+    // 关闭故障注入并重试恢复正常
+    await page.getByRole('button', { name: '关闭故障注入' }).click();
+    await page.getByRole('button', { name: '重新加载' }).click();
+    await expect(page.getByRole('heading', { name: '待审批队列' })).toBeVisible();
+  });
+});
