@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { BUSINESS_RULES } from '@/config/rules';
 import { validateBookingDraft } from '@/lib/conflictEngine';
@@ -29,6 +30,7 @@ export function BookingModal({
   defaultStartTime = '11:00',
   defaultEndTime = '12:30',
 }: BookingModalProps) {
+  const navigate = useNavigate();
   const rooms = useSpaceStore((s) => s.rooms);
   const reservations = useSpaceStore((s) => s.reservations);
   const currentUser = useSpaceStore((s) => s.currentUser);
@@ -173,11 +175,14 @@ export function BookingModal({
     try {
       const payload = { roomId, date, startTime, endTime, title, purpose, attendees };
       if (editingReservation) {
-        await rescheduleBooking(editingReservation.id, payload);
+        const updated = await rescheduleBooking(editingReservation.id, payload);
+        onClose();
+        navigate(`/bookings?status=${updated.status}`);
       } else {
-        await createBooking(payload);
+        const created = await createBooking(payload);
+        onClose();
+        navigate(`/bookings?status=${created.status}`);
       }
-      onClose();
     } catch (err) {
       setSubmitError(normalizeErrorMessage(err));
     }

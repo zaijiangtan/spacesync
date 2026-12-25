@@ -1,5 +1,7 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { STATUS_META } from '@/config/rules';
-import { isBlockingReservation } from '@/lib/conflictEngine';
+import { BUSINESS_RULES } from '@/config/rules';
+import { findConflictingReservations, isBlockingReservation } from '@/lib/conflictEngine';
 import { formatMinutesToTime, parseTimeToMinutes } from '@/lib/time';
 import type { Reservation, Room } from '@/types/domain';
 import { cn } from '@/lib/cn';
@@ -18,7 +20,20 @@ interface DayTimelineProps {
   onSelectReservation?: (reservation: Reservation) => void;
 }
 
+interface DragSelection {
+  room: Room;
+  anchorMin: number;
+  currentMin: number;
+  roomOpen: number;
+  roomClose: number;
+}
+
 const SLOT_WIDTH = 34;
+
+function formatDurationLabel(minutes: number): string {
+  const hours = minutes / 60;
+  return Number.isInteger(hours) ? `${hours}小时` : `${hours.toFixed(1)}小时`;
+}
 
 export function DayTimeline({
   rooms,
@@ -33,6 +48,10 @@ export function DayTimeline({
   onSelectEmptySlot,
   onSelectReservation,
 }: DayTimelineProps) {
+  const [drag, setDrag] = useState<DragSelection | null>(null);
+  const dragRef = useRef<DragSelection | null>(null);
+  dragRef.current = drag;
+
   const startMinutes = startHour * 60;
   const endMinutes = endHour * 60;
   const totalSlots = (endMinutes - startMinutes) / 30;
@@ -47,8 +66,58 @@ export function DayTimeline({
 
   const hours = Array.from({ length: endHour - startHour }, (_, idx) => startHour + idx);
 
+  const finalizeDrag = useCallback(() => {
+    const active = dragRef.current;
+    if (!active) return;
+    setDrag(null);
+    dragRef.current = null;
+
+    const rawStart = Math.min(active.anchorMin, active.currentMin);
+    const rawEnd = Math.max(active.anchorMin, active.currentMin) + 30;
+    const isSingleClick = active.anchorMin === active.currentMin;
+    // 单击空白格默认预选 1 小时（不超过开放结束时间）；拖拽 2 格及以上按精确选区
+    const finalEnd = isSingleClick ? Math.min(active.roomClose, rawStart + 60) : rawEnd;
+
+    if (finalEnd > rawStart) {
+      onSelectEmptySlot(active.room, formatMinutesToTime(rawStart), formatMinutesToTime(finalEnd));
+    }
+  }, [onSelectEmptySlot]);
+
+  useEffect(() => {
+    if (!drag) return;
+    const onPointerUp = () => finalizeDrag();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setDrag(null);
+        dragRef.current = null;
+      }
+    };
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [drag, finalizeDrag]);
+
+  const computeSlotFromClientX = (
+    container: HTMLDivElement,
+    clientX: number,
+    roomOpen: number,
+    roomClose: number,
+  ): number => {
+    const rect = container.getBoundingClientRect();
+    const relativeX = clientX - rect.left;
+    const rawIdx = Math.floor(relativeX / SLOT_WIDTH);
+    const clampedIdx = Math.max(0, Math.min(totalSlots - 1, rawIdx));
+    const slotMin = startMinutes + clampedIdx * 30;
+    const minValid = Math.max(startMinutes, roomOpen);
+    const maxValid = Math.min(endMinutes - 30, roomClose - 30);
+    return Math.max(minValid, Math.min(maxValid, slotMin));
+  };
+
   return (
-    <div className="overflow-hidden rounded-[2px] border border-[#e5e5e5] border-t-2 border-t-[#930a41] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
+    <div className="overflow-hidden rounded-[2px] border border-[#e5e5e5] border-t-2 border-t-[#930a41] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.03)] select-none">
       {/* Legend */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#efefef] px-4 py-2.5 text-xs">
         <div className="flex flex-wrap items-center gap-4 text-[#555555]">
@@ -64,7 +133,9 @@ export function DayTimeline({
             <span className="h-2.5 w-2.5 rounded-[1px] border border-[#0a50a7]/60 bg-[#eef4fc]" />
             使用中
           </span>
-          <span className="hidden text-[#888888] sm:inline">点击空白时段可直接发起预约</span>
+          <span className="hidden text-[#888888] sm:inline">
+            点击或横向拖拽多个空白格即可选中时段预约
+          </span>
         </div>
         {showNowLine && (
           <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#930a41] tabular-nums">
@@ -100,6 +171,25 @@ export function DayTimeline({
               (r) => r.roomId === room.id && r.date === date && isBlockingReservation(r),
             );
 
+            const isDraggingThisRoom = drag?.room.id === room.id;
+            const selStart = isDraggingThisRoom ? Math.min(drag.anchorMin, drag.currentMin) : null;
+            const selEnd = isDraggingThisRoom
+              ? Math.max(drag.anchorMin, drag.currentMin) + 30
+              : null;
+            const selDuration = selStart !== null && selEnd !== null ? selEnd - selStart : 0;
+            const selConflicts =
+              selStart !== null && selEnd !== null
+                ? findConflictingReservations(
+                    reservations,
+                    room.id,
+                    date,
+                    formatMinutesToTime(selStart),
+                    formatMinutesToTime(selEnd),
+                  )
+                : [];
+            const selExceedsMax = selDuration > BUSINESS_RULES.MAX_DURATION_MINUTES;
+            const selHasWarning = selConflicts.length > 0 || selExceedsMax;
+
             return (
               <div
                 key={room.id}
@@ -117,7 +207,23 @@ export function DayTimeline({
                   </span>
                 </div>
 
-                <div className="relative h-14 shrink-0" style={{ width: `${gridWidth}px` }}>
+                <div
+                  data-room-row={room.id}
+                  className="relative h-14 shrink-0"
+                  style={{ width: `${gridWidth}px` }}
+                  onPointerMove={(event) => {
+                    if (!dragRef.current || dragRef.current.room.id !== room.id) return;
+                    const nextMin = computeSlotFromClientX(
+                      event.currentTarget,
+                      event.clientX,
+                      roomOpen,
+                      roomClose,
+                    );
+                    if (nextMin !== dragRef.current.currentMin) {
+                      setDrag({ ...dragRef.current, currentMin: nextMin });
+                    }
+                  }}
+                >
                   <div className="absolute inset-0 flex">
                     {Array.from({ length: totalSlots }, (_, idx) => {
                       const slotStart = startMinutes + idx * 30;
@@ -137,13 +243,31 @@ export function DayTimeline({
                           key={slotStart}
                           type="button"
                           disabled={isClosed}
-                          onClick={() => onSelectEmptySlot(room, startLabel, endLabel)}
+                          data-slot={startLabel}
+                          onPointerDown={(event) => {
+                            if (isClosed || event.button !== 0) return;
+                            event.preventDefault();
+                            setDrag({
+                              room,
+                              anchorMin: slotStart,
+                              currentMin: slotStart,
+                              roomOpen,
+                              roomClose,
+                            });
+                          }}
+                          onKeyDown={(event) => {
+                            if (isClosed) return;
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault();
+                              onSelectEmptySlot(room, startLabel, endLabel);
+                            }
+                          }}
                           title={
                             isClosed
                               ? room.status === 'maintenance'
                                 ? `${room.code} 维护中`
                                 : `${room.code} 未开放`
-                              : `预约 ${room.code}：${startLabel}–${endLabel}`
+                              : `点击或拖拽选择 ${room.code} ${startLabel} 起时段`
                           }
                           aria-label={
                             isClosed
@@ -155,13 +279,41 @@ export function DayTimeline({
                             isHourBoundary ? 'border-[#e5e5e5]' : 'border-[#f3f3f3]',
                             isClosed
                               ? 'cursor-not-allowed bg-[#f2f2f0] bg-[repeating-linear-gradient(45deg,transparent,transparent_5px,rgba(147,10,65,0.05)_5px,rgba(147,10,65,0.05)_10px)]'
-                              : 'hover:bg-[#fdf2f6] focus-visible:z-10 focus-visible:bg-[#fdf2f6]',
+                              : 'cursor-crosshair hover:bg-[#fdf2f6] focus-visible:z-10 focus-visible:bg-[#fdf2f6]',
                           )}
                           style={{ width: `${SLOT_WIDTH}px` }}
                         />
                       );
                     })}
                   </div>
+
+                  {/* Live drag range preview overlay */}
+                  {isDraggingThisRoom && selStart !== null && selEnd !== null && (
+                    <div
+                      data-testid="drag-selection-preview"
+                      style={{
+                        left: `${((selStart - startMinutes) / 30) * SLOT_WIDTH + 1}px`,
+                        width: `${Math.max(SLOT_WIDTH - 2, ((selEnd - selStart) / 30) * SLOT_WIDTH - 2)}px`,
+                      }}
+                      className={cn(
+                        'pointer-events-none absolute top-1 bottom-1 z-[12] flex flex-col items-center justify-center rounded-[2px] border border-dashed px-1 text-center shadow-sm',
+                        selHasWarning
+                          ? 'border-[#b40048] bg-[#b40048]/15 text-[#7a0836]'
+                          : 'border-[#930a41] bg-[#930a41]/12 text-[#930a41]',
+                      )}
+                    >
+                      <span className="whitespace-nowrap text-[10px] font-semibold leading-tight tabular-nums">
+                        {formatMinutesToTime(selStart)}–{formatMinutesToTime(selEnd)}
+                      </span>
+                      <span className="whitespace-nowrap text-[9px] leading-tight">
+                        {selConflicts.length > 0
+                          ? '与已有重叠'
+                          : selExceedsMax
+                            ? '超 4 小时上限'
+                            : formatDurationLabel(selDuration)}
+                      </span>
+                    </div>
+                  )}
 
                   {roomBookings.map((item) => {
                     const s = Math.max(startMinutes, parseTimeToMinutes(item.startTime) ?? 0);

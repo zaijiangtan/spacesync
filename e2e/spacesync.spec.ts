@@ -39,9 +39,15 @@ test.describe('SpaceSync core workflows', () => {
     await page.getByLabel('预约主题').fill('E2E 流程验证讨论会');
     await page.getByRole('button', { name: '提交申请' }).click();
     await expect(page.getByText('已提交审核')).toBeVisible();
+    // 提交后自动跳转至「我的预约 - 待审核」
+    await expect(page).toHaveURL(/\/bookings\?status=pending/);
+    await expect(page.getByRole('heading', { name: 'E2E 流程验证讨论会' })).toBeVisible();
 
     // 日程总览截图（验证普通用户隐私脱敏）
-    await page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '日程总览' }).click();
+    await page
+      .getByRole('navigation', { name: '主导航' })
+      .getByRole('link', { name: '日程总览' })
+      .click();
     await expect(page.getByRole('heading', { name: '日程总览' })).toBeVisible();
     await page.screenshot({ path: 'docs/screenshots/03-timeline-desktop.png', fullPage: true });
 
@@ -56,11 +62,17 @@ test.describe('SpaceSync core workflows', () => {
     await page.getByRole('button', { name: '恢复开放' }).click();
     await expect(page.getByText('A305 已恢复开放')).toBeVisible();
     await page.waitForTimeout(350);
-    await page.screenshot({ path: 'docs/screenshots/05-admin-dashboard-desktop.png', fullPage: true });
+    await page.screenshot({
+      path: 'docs/screenshots/05-admin-dashboard-desktop.png',
+      fullPage: true,
+    });
   });
 
   test('流程 2：签到错码拦截、释放逾期预约与网络异常恢复', async ({ page }) => {
-    await page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '我的预约' }).click();
+    await page
+      .getByRole('navigation', { name: '主导航' })
+      .getByRole('link', { name: '我的预约' })
+      .click();
     await page.getByRole('button', { name: '签到' }).first().click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.getByLabel('4 位签到码').fill('0000');
@@ -99,5 +111,30 @@ test.describe('SpaceSync core workflows', () => {
       () => document.documentElement.scrollWidth > window.innerWidth + 1,
     );
     expect(hasOverflow).toBe(false);
+  });
+
+  test('日程总览支持拖拽多格选中时段并带入预约弹窗', async ({ page }) => {
+    await page
+      .getByRole('navigation', { name: '主导航' })
+      .getByRole('link', { name: '日程总览' })
+      .click();
+    await expect(page.getByRole('heading', { name: '日程总览' })).toBeVisible();
+
+    const row = page.locator('[data-room-row="room-d402"]');
+    const startCell = row.locator('[data-slot="11:00"]');
+    const endCell = row.locator('[data-slot="12:30"]');
+    const startBox = (await startCell.boundingBox())!;
+    const endBox = (await endCell.boundingBox())!;
+
+    await page.mouse.move(startBox.x + startBox.width / 2, startBox.y + startBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(endBox.x + endBox.width / 2, endBox.y + endBox.height / 2, { steps: 6 });
+    await expect(page.getByTestId('drag-selection-preview')).toContainText('11:00–13:00');
+    await page.mouse.up();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByLabel('开始时间')).toContainText('11:00');
+    await expect(dialog.getByLabel('结束时间')).toContainText('13:00');
   });
 });

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { CheckCircle2, KeyRound, PencilLine, Plus, Trash2 } from 'lucide-react';
 import { STATUS_META, TERMINAL_STATUSES } from '@/config/rules';
 import { getCheckInWindowState } from '@/lib/conflictEngine';
@@ -35,7 +36,19 @@ export function MyBookingsPage() {
   const cancelBooking = useSpaceStore((s) => s.cancelBooking);
   const completeBooking = useSpaceStore((s) => s.completeBooking);
 
-  const [statusFilter, setStatusFilter] = useState<ReservationStatus | 'all'>('all');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const validStatusKeys = new Set<string>(STATUS_TABS.map((t) => t.key));
+  const rawStatus = searchParams.get('status') ?? 'all';
+  const statusFilter = (validStatusKeys.has(rawStatus) ? rawStatus : 'all') as
+    ReservationStatus | 'all';
+  const setStatusFilter = (next: ReservationStatus | 'all') => {
+    if (next === 'all') {
+      searchParams.delete('status');
+    } else {
+      searchParams.set('status', next);
+    }
+    setSearchParams(searchParams, { replace: true });
+  };
   const [editing, setEditing] = useState<Reservation | null>(null);
   const [creatingOpen, setCreatingOpen] = useState(false);
   const [checkingIn, setCheckingIn] = useState<Reservation | null>(null);
