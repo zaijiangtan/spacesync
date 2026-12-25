@@ -2,21 +2,23 @@
 
 @theme {
   --font-sans:
-    'Microsoft YaHei', 'PingFang SC', 'Helvetica Neue', Helvetica, Arial, ui-sans-serif, system-ui,
-    sans-serif;
-  --color-szu: #930a41;
-  --color-szu-hover: #a20a47;
-  --color-szu-deep: #3b0d20;
-  --color-szu-gold: #ce9c44;
-  --color-szu-blue: #0a50a7;
+    'PingFang SC', 'SF Pro Text', 'Hiragino Sans GB', 'Microsoft YaHei', ui-sans-serif, system-ui,
+    -apple-system, sans-serif;
+  --color-szu: #9a1647;
+  --color-szu-hover: #83113b;
+  --color-szu-soft: #fcf4f7;
+  --color-szu-gold: #c89b3c;
+  --color-szu-blue: #1456a8;
 }
 
 @layer base {
   html,
   body {
     font-family: var(--font-sans);
-    background-color: #f6f6f5;
-    color: #222222;
+    background-color: #faf9f7;
+    background-image: radial-gradient(rgba(31, 36, 45, 0.045) 1px, transparent 1px);
+    background-size: 22px 22px;
+    color: #1f242d;
     -webkit-font-smoothing: antialiased;
   }
 
@@ -26,7 +28,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid #930a41;
+    outline: 2px solid #9a1647;
     outline-offset: 2px;
   }
 }
@@ -49,10 +51,10 @@
 }
 
 .timeline-scroll::-webkit-scrollbar-thumb {
-  background: #d4d4d4;
+  background: #d6d3cd;
   border-radius: 2px;
 }
 
 .timeline-scroll::-webkit-scrollbar-thumb:hover {
-  background: #a3a3a3;
+  background: #a8a29e;
 }

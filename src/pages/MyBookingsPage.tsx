@@ -122,19 +122,33 @@ export function MyBookingsPage() {
             const canReschedule = item.status === 'pending' || item.status === 'approved';
             const canCheckIn = item.status === 'approved';
             const windowState = canCheckIn ? getCheckInWindowState(item, demoDate, demoTime) : null;
+            const leftAccent =
+              item.status === 'approved'
+                ? 'border-l-[#9a1647]'
+                : item.status === 'checked_in'
+                  ? 'border-l-[#1456a8]'
+                  : item.status === 'expired_released'
+                    ? 'border-l-[#c89b3c]'
+                    : 'border-l-[#d6d3cd]';
 
             return (
-              <Card key={item.id} className="p-4 sm:p-5">
+              <Card
+                key={item.id}
+                className={cn(
+                  'rounded-[4px] border-[#e8e5df] border-l-[3px] p-4 sm:p-5 transition-shadow hover:shadow-[0_4px_16px_rgba(31,36,45,0.05)]',
+                  leftAccent,
+                )}
+              >
                 <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge className={meta.badgeClass} dotClass={meta.dotClass}>
                         {meta.label}
                       </Badge>
-                      <span className="font-mono text-xs font-medium text-zinc-500">
+                      <span className="font-editorial text-xs font-bold text-[#9a1647]">
                         {room?.code ?? item.roomId}
                       </span>
-                      <h2 className="text-sm font-semibold text-zinc-900">{item.title}</h2>
+                      <h2 className="text-sm font-semibold text-[#1f242d]">{item.title}</h2>
                     </div>
 
                     <p className="text-xs text-[#666666] tabular-nums">
@@ -142,7 +156,7 @@ export function MyBookingsPage() {
                       {item.attendees} 人{currentUser.role === 'admin' && ` · ${item.userName}`}
                     </p>
 
-                    {item.purpose && <p className="text-xs text-zinc-500">{item.purpose}</p>}
+                    {item.purpose && <p className="text-xs text-[#78716c]">{item.purpose}</p>}
 
                     {windowState && (
                       <p
