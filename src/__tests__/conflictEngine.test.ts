@@ -221,6 +221,65 @@ describe('suggestAvailableSlots', () => {
     const fullDay = [makeRes({ startTime: '08:00', endTime: '22:00' })];
     expect(suggestAvailableSlots(sampleRoom, fullDay, '2026-12-26', '10:00', 60)).toHaveLength(0);
   });
+
+  it('never suggests past slots relative to nowDate/nowTime', () => {
+    const existing = [makeRes({ startTime: '10:00', endTime: '12:00' })];
+    const suggestions = suggestAvailableSlots(
+      sampleRoom,
+      existing,
+      '2026-12-26',
+      '10:00',
+      90,
+      undefined,
+      3,
+      '2026-12-26',
+      '10:00',
+    );
+    expect(suggestions.length).toBeGreaterThan(0);
+    for (const slot of suggestions) {
+      expect(parseTimeToMinutes(slot.startTime)!).toBeGreaterThanOrEqual(600);
+    }
+  });
+});
+
+describe('conflict message clarity and privacy', () => {
+  it('distinguishes own booking vs others and hides title for non-admin viewers', () => {
+    const own = [
+      makeRes({ userId: 'u-self', title: '我的周会', startTime: '10:00', endTime: '11:30' }),
+    ];
+    const selfCheck = validateBookingDraft(
+      {
+        roomId: sampleRoom.id,
+        date: '2026-12-26',
+        startTime: '10:30',
+        endTime: '12:00',
+        title: '重复预约',
+        purpose: '',
+        attendees: 4,
+      },
+      sampleRoom,
+      own,
+      { viewerUserId: 'u-self', viewerIsAdmin: false },
+    );
+    expect(selfCheck.issues[0].message).toContain('你的另一条预约');
+
+    const otherCheck = validateBookingDraft(
+      {
+        roomId: sampleRoom.id,
+        date: '2026-12-26',
+        startTime: '10:30',
+        endTime: '12:00',
+        title: '他人冲突',
+        purpose: '',
+        attendees: 4,
+      },
+      sampleRoom,
+      own,
+      { viewerUserId: 'u-other', viewerIsAdmin: false },
+    );
+    expect(otherCheck.issues[0].message).toContain('已被他人占用');
+    expect(otherCheck.issues[0].message).not.toContain('我的周会');
+  });
 });
 
 describe('check-in window and auto-release rules', () => {

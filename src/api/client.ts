@@ -61,7 +61,7 @@ export async function executeRequest<T>(
       throw new ApiError({
         code: 'SIMULATED_SERVER_ERROR',
         status: 500,
-        message: '服务暂时不可用（演示故障注入 500），请稍后重试或在演示工具中关闭故障开关',
+        message: '服务暂时不可用，请稍后重试',
       });
     }
     return operation();

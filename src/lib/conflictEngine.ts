@@ -1,4 +1,4 @@
-import { BLOCKING_STATUSES, BUSINESS_RULES } from '@/config/rules';
+import { BLOCKING_STATUSES, BUSINESS_RULES, STATUS_META } from '@/config/rules';
 import {
   isTimeRangeOverlapping,
   isValidDateString,
@@ -17,6 +17,10 @@ import type {
 export interface ValidateBookingOptions {
   nowDate?: string;
   nowTime?: string;
+  /** 当前操作用户 ID，用于区分“与自己预约重叠”与“被他人占用” */
+  viewerUserId?: string;
+  /** 是否为管理员视角（管理员可见他人预约人与主题） */
+  viewerIsAdmin?: boolean;
 }
 
 /** 判断某条预约当前是否占用场地时间槽 */
@@ -53,7 +57,8 @@ export function findConflictingReservations(
 }
 
 /**
- * 推荐同场地当天距离期望开始时间最近的空闲时段，时长保持与用户输入一致。
+ * 推荐同场地当天距离期望开始时间最近的可用时段，时长保持与用户输入一致。
+ * 会自动过滤早于当前时间的已过期时段，避免推荐不可预约的时间。
  */
 export function suggestAvailableSlots(
   room: Room,
@@ -63,17 +68,29 @@ export function suggestAvailableSlots(
   durationMinutes: number,
   excludeId?: string,
   maxCount: number = BUSINESS_RULES.MAX_SUGGESTIONS,
+  nowDate?: string,
+  nowTime?: string,
 ): TimeSlotSuggestion[] {
   const open = parseTimeToMinutes(room.openTime);
   const close = parseTimeToMinutes(room.closeTime);
   const preferred = parseTimeToMinutes(preferredStartTime);
   if (open === null || close === null || durationMinutes <= 0) return [];
 
+  // 若目标日期已过，当天无任何可推荐时段
+  if (nowDate && date < nowDate) return [];
+
+  const minAllowedStart =
+    nowDate && nowTime && date === nowDate ? (parseTimeToMinutes(nowTime) ?? open) : open;
+
   const step = BUSINESS_RULES.SLOT_MINUTES;
   const alignedDuration = Math.max(step, Math.ceil(durationMinutes / step) * step);
   const candidates: Array<{ start: number; end: number; distance: number }> = [];
 
-  for (let start = open; start + alignedDuration <= close; start += step) {
+  for (
+    let start = Math.max(open, Math.ceil(minAllowedStart / step) * step);
+    start + alignedDuration <= close;
+    start += step
+  ) {
     const end = start + alignedDuration;
     const conflicts = findConflictingReservations(
       reservations,
@@ -89,7 +106,6 @@ export function suggestAvailableSlots(
     }
   }
 
-  // 优先推荐距离目标时间最近且不与已选起点完全相同的时段
   candidates.sort((a, b) => {
     if (a.distance !== b.distance) return a.distance - b.distance;
     return a.start - b.start;
@@ -97,7 +113,6 @@ export function suggestAvailableSlots(
 
   const picked: TimeSlotSuggestion[] = [];
   for (const item of candidates) {
-    // 尽量让推荐结果彼此错开，避免全挤在相邻半小时里
     const overlapsPicked = picked.some((p) => {
       const ps = parseTimeToMinutes(p.startTime) ?? 0;
       return Math.abs(ps - item.start) < Math.max(step, alignedDuration / 2);
@@ -111,6 +126,19 @@ export function suggestAvailableSlots(
     if (picked.length >= maxCount) break;
   }
   return picked;
+}
+
+function formatConflictMessage(conflict: Reservation, options: ValidateBookingOptions): string {
+  const range = `${conflict.startTime}–${conflict.endTime}`;
+  const statusLabel = STATUS_META[conflict.status].label;
+
+  if (options.viewerUserId && conflict.userId === options.viewerUserId) {
+    return `与你的另一条预约「${conflict.title}」（${range}）时间重叠`;
+  }
+  if (options.viewerIsAdmin) {
+    return `该场地 ${range} 已被 ${conflict.userName} 预约（${conflict.title}，${statusLabel}）`;
+  }
+  return `该场地 ${range} 已被他人占用（${statusLabel}），请更换时间或场地`;
 }
 
 /**
@@ -139,7 +167,7 @@ export function validateBookingDraft(
     issues.push({
       field: 'roomStatus',
       code: 'ROOM_MAINTENANCE',
-      message: `${room.name} 当前维护中，暂不开放预约`,
+      message: `${room.name} 目前维护中，暂不开放预约`,
     });
   }
 
@@ -147,7 +175,7 @@ export function validateBookingDraft(
     issues.push({
       field: 'date',
       code: 'INVALID_DATE',
-      message: '预约日期格式不正确，应为 YYYY-MM-DD',
+      message: '请选择有效的预约日期',
     });
   }
 
@@ -156,7 +184,7 @@ export function validateBookingDraft(
     issues.push({
       field: 'title',
       code: 'EMPTY_TITLE',
-      message: '请输入不少于 2 个字的会议/活动主题',
+      message: '请填写至少 2 个字的预约用途',
     });
   }
 
@@ -164,13 +192,13 @@ export function validateBookingDraft(
     issues.push({
       field: 'attendees',
       code: 'INVALID_ATTENDEES',
-      message: '预计人数须为大于 0 的整数',
+      message: '使用人数须为大于 0 的整数',
     });
   } else if (draft.attendees > room.capacity) {
     issues.push({
       field: 'attendees',
       code: 'EXCEEDS_CAPACITY',
-      message: `预计人数（${draft.attendees} 人）超过场地容量上限（${room.capacity} 人）`,
+      message: `使用人数（${draft.attendees} 人）超出该场地容纳上限（${room.capacity} 人）`,
     });
   }
 
@@ -186,14 +214,14 @@ export function validateBookingDraft(
     issues.push({
       field: 'time',
       code: 'INVALID_TIME_RANGE',
-      message: '结束时间必须晚于开始时间',
+      message: '结束时间须晚于开始时间',
     });
   } else {
     if (start % BUSINESS_RULES.SLOT_MINUTES !== 0 || end % BUSINESS_RULES.SLOT_MINUTES !== 0) {
       issues.push({
         field: 'time',
         code: 'NOT_ALIGNED',
-        message: `时间需按 ${BUSINESS_RULES.SLOT_MINUTES} 分钟粒度对齐（整点或半点）`,
+        message: '请选择整点或半点时间',
       });
     }
 
@@ -201,7 +229,7 @@ export function validateBookingDraft(
       issues.push({
         field: 'time',
         code: 'OUTSIDE_OPEN_HOURS',
-        message: `该场地开放时间为 ${room.openTime}–${room.closeTime}，请调整时段`,
+        message: `该场地仅在 ${room.openTime}–${room.closeTime} 开放`,
       });
     }
 
@@ -210,13 +238,13 @@ export function validateBookingDraft(
       issues.push({
         field: 'time',
         code: 'DURATION_TOO_SHORT',
-        message: `单次预约最短 ${BUSINESS_RULES.MIN_DURATION_MINUTES} 分钟`,
+        message: `单次预约至少 ${BUSINESS_RULES.MIN_DURATION_MINUTES} 分钟`,
       });
     } else if (duration > BUSINESS_RULES.MAX_DURATION_MINUTES) {
       issues.push({
         field: 'time',
         code: 'DURATION_TOO_LONG',
-        message: `单次预约最长 ${BUSINESS_RULES.MAX_DURATION_MINUTES / 60} 小时，如需更久请分次申请`,
+        message: `单次预约最长 ${BUSINESS_RULES.MAX_DURATION_MINUTES / 60} 小时，如需更长时间请分次预约`,
       });
     }
 
@@ -229,7 +257,7 @@ export function validateBookingDraft(
         issues.push({
           field: 'time',
           code: 'PAST_SLOT',
-          message: `不可预约早于当前演示时间（${options.nowDate} ${options.nowTime}）的时段`,
+          message: `所选时间已过，请选择 ${options.nowTime} 之后的时段`,
         });
       }
     }
@@ -245,11 +273,10 @@ export function validateBookingDraft(
       );
 
       if (conflicts.length > 0) {
-        const first = conflicts[0];
         issues.push({
           field: 'conflict',
           code: 'TIME_CONFLICT',
-          message: `与「${first.title}」（${first.startTime}–${first.endTime}）时间冲突`,
+          message: formatConflictMessage(conflicts[0], options),
         });
         suggestions = suggestAvailableSlots(
           room,
@@ -258,6 +285,9 @@ export function validateBookingDraft(
           draft.startTime,
           duration,
           draft.excludeReservationId,
+          BUSINESS_RULES.MAX_SUGGESTIONS,
+          options.nowDate,
+          options.nowTime,
         );
       }
     }
@@ -271,14 +301,14 @@ export function validateBookingDraft(
   };
 }
 
-/** 计算当前演示时间相对某条预约的签到窗口状态 */
+/** 计算当前时间相对某条预约的签到窗口状态 */
 export function getCheckInWindowState(
   reservation: Reservation,
   nowDate: string,
   nowTime: string,
 ): { allowed: boolean; reason: string } {
   if (reservation.status !== 'approved') {
-    return { allowed: false, reason: '仅“已通过”状态的预约可执行签到' };
+    return { allowed: false, reason: '当前状态无需签到' };
   }
   if (reservation.date !== nowDate) {
     return {
@@ -292,23 +322,23 @@ export function getCheckInWindowState(
   const start = parseTimeToMinutes(reservation.startTime);
   const now = parseTimeToMinutes(nowTime);
   if (start === null || now === null) {
-    return { allowed: false, reason: '时间格式异常' };
+    return { allowed: false, reason: '时间信息异常' };
   }
   const earliest = start - BUSINESS_RULES.CHECK_IN_EARLY_MINUTES;
   const latest = start + BUSINESS_RULES.CHECK_IN_GRACE_MINUTES;
   if (now < earliest) {
     return {
       allowed: false,
-      reason: `未到签到窗口（将于 ${formatMinutesToTime(earliest)} 开放签到）`,
+      reason: `未到签到时间（${formatMinutesToTime(earliest)} 开放）`,
     };
   }
   if (now > latest) {
     return {
       allowed: false,
-      reason: `已超过签到宽限期（截止 ${formatMinutesToTime(latest)}），可由系统释放槽位`,
+      reason: `已过签到截止时间（${formatMinutesToTime(latest)}），等待系统释放`,
     };
   }
-  return { allowed: true, reason: `签到窗口开放中（截止 ${formatMinutesToTime(latest)}）` };
+  return { allowed: true, reason: `可签到（截止 ${formatMinutesToTime(latest)}）` };
 }
 
 /** 找出所有已超过宽限期未签到的 approved 预约 */

@@ -88,7 +88,7 @@ describe('mockServer atomic rules and state machine', () => {
     const target = mockListReservations().find((r) => r.id === 'res-1001')!; // 09:30-11:00, code 4821
     // 10:00 处于 09:00-09:45 签到窗口之外（已超时）
     expect(() => mockCheckInReservation(target.id, target.checkInCode, userLin)).toThrowError(
-      /宽限期/,
+      /截止时间/,
     );
 
     const released = mockRunAutoRelease();

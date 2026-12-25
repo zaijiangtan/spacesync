@@ -14,13 +14,13 @@ import type { ReservationStatus, RoomUtilization } from '@/types/domain';
 import { Card } from '@/components/ui/Card';
 
 const STATUS_COLORS: Record<ReservationStatus, string> = {
-  approved: '#10B981',
-  pending: '#F59E0B',
-  checked_in: '#4F46E5',
-  completed: '#64748B',
-  expired_released: '#F97316',
-  cancelled: '#94A3B8',
-  rejected: '#F43F5E',
+  approved: '#059669',
+  pending: '#D97706',
+  checked_in: '#2563EB',
+  completed: '#71717A',
+  expired_released: '#EA580C',
+  cancelled: '#A1A1AA',
+  rejected: '#E11D48',
 };
 
 export function UtilizationChart({
@@ -35,50 +35,47 @@ export function UtilizationChart({
   return (
     <div className="grid gap-4 lg:grid-cols-5">
       <Card className="p-5 lg:col-span-3">
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <h3 className="text-sm font-semibold text-slate-900">各场地当日使用率（%）</h3>
-            <p className="text-xs text-slate-500">
-              统计日期 {date}（口径：已通过 + 使用中 + 已完成时长 / 开放总时长）
-            </p>
-          </div>
+        <div className="mb-4">
+          <h3 className="text-sm font-semibold text-zinc-900">当日使用率</h3>
+          <p className="text-xs text-zinc-500 tabular-nums">{date} · 按已确认及已完成时长计算</p>
         </div>
-        <div className="h-64 w-full">
+        <div className="h-60 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={utilizations} margin={{ top: 8, right: 12, left: -12, bottom: 4 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke="#E4E4E7" vertical={false} />
               <XAxis
                 dataKey="roomCode"
-                tick={{ fill: '#475569', fontSize: 12 }}
-                axisLine={{ stroke: '#CBD5E1' }}
+                tick={{ fill: '#52525B', fontSize: 12 }}
+                axisLine={{ stroke: '#D4D4D8' }}
                 tickLine={false}
               />
               <YAxis
                 unit="%"
                 domain={[0, 100]}
-                tick={{ fill: '#64748B', fontSize: 11 }}
+                tick={{ fill: '#71717A', fontSize: 11 }}
                 axisLine={false}
                 tickLine={false}
               />
               <Tooltip
-                cursor={{ fill: '#F1F5F9' }}
+                cursor={{ fill: '#F4F4F5' }}
                 formatter={(value: number) => [`${value}%`, '使用率']}
                 contentStyle={{
-                  borderRadius: '12px',
-                  border: '1px solid #E2E8F0',
+                  borderRadius: '8px',
+                  border: '1px solid #E4E4E7',
                   fontSize: '12px',
+                  boxShadow: '0 4px 12px rgba(24,24,27,0.06)',
                 }}
               />
               <Bar
                 dataKey="utilizationRate"
-                radius={[6, 6, 0, 0]}
-                maxBarSize={44}
+                radius={[4, 4, 0, 0]}
+                maxBarSize={38}
                 animationDuration={300}
               >
                 {utilizations.map((entry) => (
                   <Cell
                     key={entry.roomId}
-                    fill={entry.utilizationRate >= 50 ? '#4F46E5' : '#818CF8'}
+                    fill={entry.utilizationRate >= 30 ? '#18181B' : '#71717A'}
                   />
                 ))}
               </Bar>
@@ -89,18 +86,18 @@ export function UtilizationChart({
 
       <Card className="p-5 lg:col-span-2">
         <div className="mb-3">
-          <h3 className="text-sm font-semibold text-slate-900">全量预约状态分布</h3>
-          <p className="text-xs text-slate-500">覆盖 7 种生命周期状态</p>
+          <h3 className="text-sm font-semibold text-zinc-900">预约状态分布</h3>
+          <p className="text-xs text-zinc-500">全部记录按当前状态汇总</p>
         </div>
-        <div className="h-52 w-full">
+        <div className="h-48 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
               <Pie
                 data={breakdown}
                 dataKey="value"
                 nameKey="name"
-                innerRadius={48}
-                outerRadius={76}
+                innerRadius={46}
+                outerRadius={72}
                 paddingAngle={2}
                 animationDuration={300}
               >
@@ -111,23 +108,23 @@ export function UtilizationChart({
               <Tooltip
                 formatter={(value: number, name: string) => [`${value} 条`, name]}
                 contentStyle={{
-                  borderRadius: '12px',
-                  border: '1px solid #E2E8F0',
+                  borderRadius: '8px',
+                  border: '1px solid #E4E4E7',
                   fontSize: '12px',
                 }}
               />
             </PieChart>
           </ResponsiveContainer>
         </div>
-        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1.5 text-[11px] text-slate-600">
+        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1.5 text-[11px] text-zinc-600">
           {breakdown.map((entry) => (
             <span key={entry.status} className="inline-flex items-center gap-1.5">
               <span
-                className="h-2.5 w-2.5 rounded-full"
+                className="h-2 w-2 rounded-full"
                 style={{ backgroundColor: STATUS_COLORS[entry.status] }}
               />
               {entry.name}{' '}
-              <strong className="font-semibold text-slate-900 tabular-nums">{entry.value}</strong>
+              <strong className="font-medium text-zinc-900 tabular-nums">{entry.value}</strong>
             </span>
           ))}
         </div>

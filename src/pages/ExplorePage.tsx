@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Building2, CalendarRange, Clock, Plus, ShieldCheck } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { calculateOverviewMetrics } from '@/lib/stats';
 import { formatReadableDate, shiftDate } from '@/lib/time';
 import { useSpaceStore } from '@/store/useSpaceStore';
@@ -9,7 +9,6 @@ import { RoomCard } from '@/components/rooms/RoomCard';
 import { RoomFilterBar, type RoomFilterValue } from '@/components/rooms/RoomFilterBar';
 import { BookingModal } from '@/components/reservations/BookingModal';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { EmptyState, ErrorState, SkeletonCard } from '@/components/ui/Feedback';
 
 const INITIAL_FILTER: RoomFilterValue = {
@@ -23,6 +22,7 @@ const INITIAL_FILTER: RoomFilterValue = {
 export function ExplorePage() {
   const rooms = useSpaceStore((s) => s.rooms);
   const reservations = useSpaceStore((s) => s.reservations);
+  const currentUser = useSpaceStore((s) => s.currentUser);
   const selectedDate = useSpaceStore((s) => s.selectedDate);
   const setSelectedDate = useSpaceStore((s) => s.setSelectedDate);
   const isLoading = useSpaceStore((s) => s.isLoading);
@@ -61,50 +61,43 @@ export function ExplorePage() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Hero header */}
-      <section className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:flex-row sm:items-end">
+    <div className="space-y-5">
+      {/* Clean, flat page header */}
+      <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <p className="text-xs font-semibold tracking-wider text-indigo-600 uppercase">
-            校园空间调度台
-          </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
-            场地广场与即时预约
-          </h1>
-          <p className="mt-1.5 max-w-2xl text-sm text-slate-500">
-            所有预约围绕「场地 ×
-            半小时时间槽」执行实时冲突检测，紧邻边界不误报，冲突时自动推荐空闲时段。
+          <h1 className="text-xl font-semibold tracking-tight text-zinc-900">场地预约</h1>
+          <p className="mt-1 text-sm text-zinc-500">
+            查看各教学楼场地空闲时段，按需选择时间发起预约。
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5">
+          <div className="inline-flex h-9 items-center rounded-lg border border-zinc-200 bg-white px-0.5">
             <button
               type="button"
               onClick={() => setSelectedDate(shiftDate(selectedDate, -1))}
-              className="rounded-lg px-2 py-1.5 text-xs text-slate-600 hover:bg-white hover:text-slate-900"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
               aria-label="前一天"
             >
-              ‹
+              <ChevronLeft className="h-4 w-4" />
             </button>
-            <span className="px-2.5 text-xs font-semibold text-slate-800 tabular-nums">
+            <span className="px-2.5 text-xs font-medium text-zinc-900 tabular-nums">
               {formatReadableDate(selectedDate)}
             </span>
             <button
               type="button"
               onClick={() => setSelectedDate(shiftDate(selectedDate, 1))}
-              className="rounded-lg px-2 py-1.5 text-xs text-slate-600 hover:bg-white hover:text-slate-900"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
               aria-label="后一天"
             >
-              ›
+              <ChevronRight className="h-4 w-4" />
             </button>
           </div>
           <Link
             to="/timeline"
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex h-9 items-center rounded-lg border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
           >
-            <CalendarRange className="h-4 w-4 text-indigo-600" />
-            横向对比
+            日程总览
           </Link>
           <Button
             onClick={() => {
@@ -118,47 +111,43 @@ export function ExplorePage() {
         </div>
       </section>
 
-      {/* Overview KPIs */}
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Card className="p-4">
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>开放可用场地</span>
-            <Building2 className="h-4 w-4 text-indigo-500" />
-          </div>
-          <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
+      {/* Restrained hairline stat strip */}
+      <section className="grid grid-cols-2 divide-y divide-zinc-100 overflow-hidden rounded-xl border border-[#E5E5E0] bg-white sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+        <div className="px-4 py-3.5">
+          <p className="text-[11px] text-zinc-500">可预约场地</p>
+          <p className="mt-1 text-lg font-semibold text-zinc-900 tabular-nums">
             {metrics.availableRooms}
-            <span className="ml-1 text-xs font-normal text-slate-400">/ {metrics.totalRooms}</span>
+            <span className="ml-1 text-xs font-normal text-zinc-400">/ {metrics.totalRooms}</span>
           </p>
-        </Card>
-        <Card className="p-4">
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>当日有效占位</span>
-            <CalendarRange className="h-4 w-4 text-emerald-500" />
-          </div>
-          <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
+        </div>
+        <div className="px-4 py-3.5">
+          <p className="text-[11px] text-zinc-500">当日已约段数</p>
+          <p className="mt-1 text-lg font-semibold text-zinc-900 tabular-nums">
             {metrics.activeDayBookings}
-            <span className="ml-1 text-xs font-normal text-slate-400">条</span>
           </p>
-        </Card>
-        <Card className="p-4">
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>待管理员审批</span>
-            <ShieldCheck className="h-4 w-4 text-amber-500" />
-          </div>
-          <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
-            {metrics.pendingCount}
-            <span className="ml-1 text-xs font-normal text-slate-400">条</span>
-          </p>
-        </Card>
-        <Card className="p-4">
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>当日平均使用率</span>
-            <Clock className="h-4 w-4 text-sky-500" />
-          </div>
-          <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
+        </div>
+        <div className="px-4 py-3.5">
+          <p className="text-[11px] text-zinc-500">平均占用率</p>
+          <p className="mt-1 text-lg font-semibold text-zinc-900 tabular-nums">
             {metrics.avgUtilization}%
           </p>
-        </Card>
+        </div>
+        <div className="px-4 py-3.5">
+          <p className="text-[11px] text-zinc-500">
+            {currentUser.role === 'admin' ? '待审核申请' : '我的进行中预约'}
+          </p>
+          <p className="mt-1 text-lg font-semibold text-zinc-900 tabular-nums">
+            {currentUser.role === 'admin'
+              ? metrics.pendingCount
+              : reservations.filter(
+                  (r) =>
+                    r.userId === currentUser.id &&
+                    (r.status === 'pending' ||
+                      r.status === 'approved' ||
+                      r.status === 'checked_in'),
+                ).length}
+          </p>
+        </div>
       </section>
 
       <RoomFilterBar
@@ -179,11 +168,11 @@ export function ExplorePage() {
         </div>
       ) : filteredRooms.length === 0 ? (
         <EmptyState
-          title="没有找到匹配的场地"
-          description="请放宽搜索关键词、容量或楼宇筛选条件后重试。"
+          title="没有符合条件的场地"
+          description="试试放宽搜索词、楼宇或人数限制。"
           action={
             <Button variant="secondary" size="sm" onClick={() => setFilter(INITIAL_FILTER)}>
-              清空筛选条件
+              重置筛选
             </Button>
           }
         />
@@ -196,6 +185,8 @@ export function ExplorePage() {
               dayReservations={reservations.filter(
                 (res) => res.roomId === room.id && res.date === selectedDate,
               )}
+              viewerUserId={currentUser.id}
+              viewerIsAdmin={currentUser.role === 'admin'}
               onQuickBook={handleQuickBook}
             />
           ))}

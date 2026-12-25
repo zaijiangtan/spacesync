@@ -1,33 +1,35 @@
-import { useState, type ReactNode } from 'react';
-import { NavLink, Link } from 'react-router-dom';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Building2,
-  CalendarClock,
-  CalendarRange,
+  Check,
+  ChevronDown,
   Clock,
   FastForward,
   Menu,
   RotateCcw,
   ShieldAlert,
-  ShieldCheck,
-  SlidersHorizontal,
+  Wrench,
   X,
 } from 'lucide-react';
 import { MOCK_USERS } from '@/config/rules';
 import { useSpaceStore } from '@/store/useSpaceStore';
 import { cn } from '@/lib/cn';
-import { Button } from '@/components/ui/Button';
 
-const NAV_ITEMS = [
-  { to: '/', label: '场地广场', icon: Building2, end: true },
-  { to: '/timeline', label: '对比时间轴', icon: CalendarRange, end: false },
-  { to: '/bookings', label: '我的预约', icon: CalendarClock, end: false },
-  { to: '/admin', label: '审批与看板', icon: ShieldCheck, end: false },
+const BASE_NAV_ITEMS = [
+  { to: '/', label: '场地预约', end: true, adminOnly: false },
+  { to: '/timeline', label: '日程总览', end: false, adminOnly: false },
+  { to: '/bookings', label: '我的预约', end: false, adminOnly: false },
+  { to: '/admin', label: '审批管理', end: false, adminOnly: true },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [demoPanelOpen, setDemoPanelOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [showTools, setShowTools] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const location = useLocation();
+  const navigate = useNavigate();
 
   const currentUser = useSpaceStore((s) => s.currentUser);
   const setCurrentUser = useSpaceStore((s) => s.setCurrentUser);
@@ -41,98 +43,231 @@ export function AppShell({ children }: { children: ReactNode }) {
     (s) => s.reservations.filter((r) => r.status === 'pending').length,
   );
 
+  const isAdmin = currentUser.role === 'admin';
+  const navItems = BASE_NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin);
+
+  useEffect(() => {
+    function handleOutside(event: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    }
+    if (accountMenuOpen) {
+      document.addEventListener('mousedown', handleOutside);
+    }
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [accountMenuOpen]);
+
+  const handleSwitchUser = (userId: string) => {
+    const next = MOCK_USERS.find((u) => u.id === userId);
+    setCurrentUser(userId);
+    setAccountMenuOpen(false);
+    // 管理员切回普通用户时若停留在管理页，自动返回场地预约首页
+    if (next && next.role !== 'admin' && location.pathname.startsWith('/admin')) {
+      navigate('/', { replace: true });
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-6">
-            <Link to="/" className="flex items-center gap-2.5 shrink-0">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
-                <CalendarRange className="h-5 w-5" aria-hidden="true" />
+    <div className="min-h-screen bg-[#F7F7F5] text-zinc-900 flex flex-col">
+      <header className="sticky top-0 z-40 border-b border-[#E5E5E0] bg-white/95 backdrop-blur-sm">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+          <div className="flex items-center gap-7">
+            <Link to="/" className="flex items-center gap-2 shrink-0">
+              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-white">
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <rect x="3" y="5" width="18" height="3" rx="1.5" fill="currentColor" />
+                  <rect x="3" y="10.5" width="11" height="3" rx="1.5" fill="currentColor" />
+                  <rect x="16" y="10.5" width="5" height="3" rx="1.5" fill="#10B981" />
+                  <rect x="3" y="16" width="14" height="3" rx="1.5" fill="#A1A1AA" />
+                </svg>
               </span>
-              <div className="leading-tight">
-                <span className="block text-sm font-bold tracking-tight text-slate-900">
-                  SpaceSync
-                </span>
-                <span className="hidden text-[11px] text-slate-500 sm:block">
-                  校园场地冲突检测预约
-                </span>
-              </div>
+              <span className="text-[15px] font-semibold tracking-tight text-zinc-900">
+                SpaceSync
+              </span>
+              <span className="hidden h-3.5 w-px bg-zinc-200 sm:block" />
+              <span className="hidden text-xs text-zinc-500 sm:block">校园场地预约</span>
             </Link>
 
-            <nav className="hidden items-center gap-1 md:flex" aria-label="主导航">
-              {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
+            <nav className="hidden h-14 items-center gap-1 md:flex" aria-label="主导航">
+              {navItems.map(({ to, label, end }) => (
                 <NavLink
                   key={to}
                   to={to}
                   end={end}
                   className={({ isActive }) =>
                     cn(
-                      'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-                      isActive
-                        ? 'bg-indigo-50 text-indigo-700'
-                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+                      'relative inline-flex h-14 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors',
+                      isActive ? 'text-zinc-900' : 'text-zinc-500 hover:text-zinc-900',
                     )
                   }
                 >
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                  <span>{label}</span>
-                  {to === '/admin' && pendingCount > 0 && (
-                    <span className="ml-0.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 tabular-nums">
-                      {pendingCount}
-                    </span>
+                  {({ isActive }) => (
+                    <>
+                      <span>{label}</span>
+                      {to === '/admin' && pendingCount > 0 && (
+                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-amber-800 tabular-nums">
+                          {pendingCount}
+                        </span>
+                      )}
+                      {isActive && (
+                        <span className="absolute right-2 bottom-0 left-2 h-[2px] rounded-t-full bg-zinc-900" />
+                      )}
+                    </>
                   )}
                 </NavLink>
               ))}
             </nav>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div
-              className="hidden items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-600 lg:flex tabular-nums"
-              title="当前演示基准时间（可在演示工具中调整）"
-            >
-              <Clock className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
-              <span>
-                {demoDate} {demoTime}
-              </span>
-            </div>
-
+          <div className="flex items-center gap-2.5">
             {faultInjection && (
-              <span className="hidden items-center gap-1 rounded-full bg-rose-100 px-2.5 py-1 text-xs font-medium text-rose-700 sm:inline-flex">
-                <ShieldAlert className="h-3.5 w-3.5" />
-                故障注入中
+              <span className="hidden items-center gap-1 rounded-md bg-rose-50 px-2 py-1 text-[11px] font-medium text-rose-700 ring-1 ring-rose-200 sm:inline-flex">
+                <ShieldAlert className="h-3 w-3" />
+                异常模拟开启
               </span>
             )}
 
-            <button
-              type="button"
-              onClick={() => setDemoPanelOpen((prev) => !prev)}
-              className={cn(
-                'inline-flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition-colors',
-                demoPanelOpen
-                  ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50',
-              )}
-              aria-expanded={demoPanelOpen}
-              aria-label="打开演示控制工具"
+            <span
+              className="hidden items-center gap-1.5 text-xs text-zinc-500 lg:inline-flex tabular-nums"
+              title="当前系统时间"
             >
-              <span
-                className={cn(
-                  'flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold text-white',
-                  currentUser.avatarColor,
-                )}
+              <Clock className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
+              {demoDate.slice(5)} {demoTime}
+            </span>
+
+            {/* Account dropdown */}
+            <div className="relative" ref={menuRef}>
+              <button
+                type="button"
+                onClick={() => setAccountMenuOpen((prev) => !prev)}
+                className="inline-flex h-8 items-center gap-2 rounded-lg border border-zinc-200 bg-white px-2 text-xs font-medium text-zinc-800 transition-colors hover:bg-zinc-50"
+                aria-expanded={accountMenuOpen}
+                aria-label="打开账号与设置菜单"
               >
-                {currentUser.name.slice(0, 1)}
-              </span>
-              <span className="hidden sm:inline">{currentUser.name}</span>
-              <SlidersHorizontal className="h-3.5 w-3.5 text-slate-400" />
-            </button>
+                <span
+                  className={cn(
+                    'flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-semibold text-white',
+                    currentUser.avatarColor,
+                  )}
+                >
+                  {currentUser.name.slice(0, 1)}
+                </span>
+                <span className="hidden sm:inline">{currentUser.name}</span>
+                <ChevronDown className="h-3.5 w-3.5 text-zinc-400" />
+              </button>
+
+              {accountMenuOpen && (
+                <div className="absolute right-0 mt-2 w-64 overflow-hidden rounded-xl border border-[#E5E5E0] bg-white shadow-lg">
+                  <div className="border-b border-zinc-100 px-3.5 py-2.5">
+                    <p className="text-xs font-semibold text-zinc-900">{currentUser.name}</p>
+                    <p className="text-[11px] text-zinc-500">
+                      {currentUser.department} · {isAdmin ? '场地管理员' : '普通用户'}
+                    </p>
+                  </div>
+
+                  <div className="p-1.5">
+                    <p className="px-2 py-1 text-[11px] font-medium text-zinc-400">切换体验账号</p>
+                    {MOCK_USERS.map((user) => {
+                      const active = user.id === currentUser.id;
+                      return (
+                        <button
+                          key={user.id}
+                          type="button"
+                          onClick={() => handleSwitchUser(user.id)}
+                          className={cn(
+                            'flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-xs transition-colors',
+                            active ? 'bg-zinc-100 text-zinc-900' : 'text-zinc-700 hover:bg-zinc-50',
+                          )}
+                        >
+                          <span className="flex items-center gap-2">
+                            <span
+                              className={cn(
+                                'flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-semibold text-white',
+                                user.avatarColor,
+                              )}
+                            >
+                              {user.name.slice(0, 1)}
+                            </span>
+                            <span>
+                              <span className="block font-medium leading-tight">{user.name}</span>
+                              <span className="text-[10px] text-zinc-400">
+                                {user.role === 'admin' ? '管理员' : '学生'}
+                              </span>
+                            </span>
+                          </span>
+                          {active && <Check className="h-3.5 w-3.5 text-zinc-700" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="border-t border-zinc-100 p-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setShowTools((prev) => !prev)}
+                      className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900"
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <Wrench className="h-3.5 w-3.5 text-zinc-400" />
+                        时间与异常测试
+                      </span>
+                      <ChevronDown
+                        className={cn(
+                          'h-3.5 w-3.5 text-zinc-400 transition-transform',
+                          showTools && 'rotate-180',
+                        )}
+                      />
+                    </button>
+
+                    {showTools && (
+                      <div className="mt-1 space-y-1 rounded-lg bg-zinc-50 p-2 text-xs">
+                        <p className="text-[11px] text-zinc-500 tabular-nums">
+                          当前时间：{demoDate} {demoTime}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => void advanceDemoTime(30)}
+                          className="flex w-full items-center gap-1.5 rounded-md bg-white px-2.5 py-1.5 text-left text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-100"
+                        >
+                          <FastForward className="h-3.5 w-3.5 text-zinc-500" />
+                          快进 30 分钟
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleFaultInjection(!faultInjection)}
+                          className={cn(
+                            'flex w-full items-center gap-1.5 rounded-md px-2.5 py-1.5 text-left ring-1',
+                            faultInjection
+                              ? 'bg-rose-50 text-rose-700 ring-rose-200 hover:bg-rose-100'
+                              : 'bg-white text-zinc-700 ring-zinc-200 hover:bg-zinc-100',
+                          )}
+                        >
+                          <ShieldAlert className="h-3.5 w-3.5" />
+                          {faultInjection ? '关闭网络异常模拟' : '模拟网络异常（500）'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void resetDemoData();
+                            setAccountMenuOpen(false);
+                          }}
+                          className="flex w-full items-center gap-1.5 rounded-md bg-white px-2.5 py-1.5 text-left text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-100"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5 text-zinc-500" />
+                          重置初始数据
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
 
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 md:hidden"
+              className="rounded-lg p-1.5 text-zinc-600 hover:bg-zinc-100 md:hidden"
               aria-label="切换移动导航菜单"
             >
               {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -143,11 +278,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         {/* Mobile Nav */}
         {mobileMenuOpen && (
           <nav
-            className="border-t border-slate-200 bg-white px-4 py-3 md:hidden"
+            className="border-t border-[#E5E5E0] bg-white px-4 py-2 md:hidden"
             aria-label="移动端主导航"
           >
-            <div className="flex flex-col gap-1">
-              {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
+            <div className="flex flex-col gap-0.5">
+              {navItems.map(({ to, label, end }) => (
                 <NavLink
                   key={to}
                   to={to}
@@ -155,20 +290,15 @@ export function AppShell({ children }: { children: ReactNode }) {
                   onClick={() => setMobileMenuOpen(false)}
                   className={({ isActive }) =>
                     cn(
-                      'flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium',
-                      isActive
-                        ? 'bg-indigo-50 text-indigo-700'
-                        : 'text-slate-700 hover:bg-slate-50',
+                      'flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium',
+                      isActive ? 'bg-zinc-100 text-zinc-900' : 'text-zinc-600 hover:bg-zinc-50',
                     )
                   }
                 >
-                  <span className="flex items-center gap-2">
-                    <Icon className="h-4 w-4" />
-                    {label}
-                  </span>
+                  <span>{label}</span>
                   {to === '/admin' && pendingCount > 0 && (
-                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
-                      {pendingCount} 待审
+                    <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">
+                      {pendingCount}
                     </span>
                   )}
                 </NavLink>
@@ -176,75 +306,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </nav>
         )}
-
-        {/* Demo Control Popover Bar */}
-        {demoPanelOpen && (
-          <div className="border-t border-indigo-100 bg-indigo-50/60">
-            <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-semibold text-slate-700">Mock 身份视角：</span>
-                {MOCK_USERS.map((user) => (
-                  <button
-                    key={user.id}
-                    type="button"
-                    onClick={() => setCurrentUser(user.id)}
-                    className={cn(
-                      'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors',
-                      currentUser.id === user.id
-                        ? 'border-indigo-600 bg-indigo-600 text-white'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50',
-                    )}
-                  >
-                    <span>{user.name}</span>
-                    <span className="opacity-75">
-                      {user.role === 'admin' ? '管理员' : '预约者'}
-                    </span>
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-slate-600 tabular-nums">
-                  演示时钟：
-                  <strong className="text-slate-900">
-                    {demoDate} {demoTime}
-                  </strong>
-                </span>
-                <Button size="sm" variant="secondary" onClick={() => void advanceDemoTime(30)}>
-                  <FastForward className="h-3.5 w-3.5" />
-                  快进 +30分
-                </Button>
-                <Button
-                  size="sm"
-                  variant={faultInjection ? 'danger' : 'secondary'}
-                  onClick={() => toggleFaultInjection(!faultInjection)}
-                >
-                  <ShieldAlert className="h-3.5 w-3.5" />
-                  {faultInjection ? '关闭故障注入' : '模拟接口 500'}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    void resetDemoData();
-                    setDemoPanelOpen(false);
-                  }}
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  重置数据
-                </Button>
-              </div>
-            </div>
-          </div>
-        )}
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">{children}</main>
 
-      <footer className="mt-12 border-t border-slate-200/80 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-2 px-4 py-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:px-6 lg:px-8">
-          <p>SpaceSync · 校园场地冲突检测预约系统（Web 编程期末大作业 · 题目Ⅰ完整型）</p>
-          <p>数据基于前端 Mock API 与 localStorage 持久化，支持故障注入与时间推进演示</p>
+      <footer className="mt-10 border-t border-[#E5E5E0] bg-white/70">
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-1.5 px-4 py-4 text-xs text-zinc-500 sm:flex-row sm:items-center sm:px-6">
+          <p>SpaceSync · 校园场地预约</p>
+          <p>开放时间 08:00–22:00 · 请在预约开始后 15 分钟内完成签到</p>
         </div>
       </footer>
     </div>

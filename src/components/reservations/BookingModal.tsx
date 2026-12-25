@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { AlertTriangle, CheckCircle2, Sparkles } from 'lucide-react';
+import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { BUSINESS_RULES } from '@/config/rules';
 import { validateBookingDraft } from '@/lib/conflictEngine';
 import { generateTimeOptions } from '@/lib/time';
@@ -7,12 +7,13 @@ import { useSpaceStore } from '@/store/useSpaceStore';
 import type { Reservation, Room } from '@/types/domain';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
+import { Select } from '@/components/ui/Select';
 import { normalizeErrorMessage } from '@/api/client';
 
 interface BookingModalProps {
   open: boolean;
   onClose: () => void;
-  /** 若传入则进入改期模式（自动排除自身冲突） */
+  /** 若传入则进入改期模式 */
   editingReservation?: Reservation | null;
   defaultRoomId?: string;
   defaultDate?: string;
@@ -31,6 +32,7 @@ export function BookingModal({
 }: BookingModalProps) {
   const rooms = useSpaceStore((s) => s.rooms);
   const reservations = useSpaceStore((s) => s.reservations);
+  const currentUser = useSpaceStore((s) => s.currentUser);
   const selectedDate = useSpaceStore((s) => s.selectedDate);
   const demoDate = useSpaceStore((s) => s.demoDate);
   const demoTime = useSpaceStore((s) => s.demoTime);
@@ -113,7 +115,12 @@ export function BookingModal({
         },
         currentRoom,
         reservations,
-        { nowDate: demoDate, nowTime: demoTime },
+        {
+          nowDate: demoDate,
+          nowTime: demoTime,
+          viewerUserId: currentUser.id,
+          viewerIsAdmin: currentUser.role === 'admin',
+        },
       ),
     [
       roomId,
@@ -128,10 +135,11 @@ export function BookingModal({
       reservations,
       demoDate,
       demoTime,
+      currentUser.id,
+      currentUser.role,
     ],
   );
 
-  // 未提交前不主动报空主题错误，但实时提示时间冲突/营业时间/容量超限
   const visibleIssues = useMemo(
     () => checkResult.issues.filter((issue) => (hasInteracted ? true : issue.field !== 'title')),
     [checkResult.issues, hasInteracted],
@@ -169,24 +177,24 @@ export function BookingModal({
       open={open}
       onClose={onClose}
       size="md"
-      title={editingReservation ? '改期预约' : '新建场地预约'}
+      title={editingReservation ? '修改预约' : '预约场地'}
       subtitle={
         editingReservation
-          ? '改期校验会自动排除当前预约自身 ID，避免误判为冲突'
-          : '输入过程中实时执行半开区间 [start, end) 冲突检测与规则校验'
+          ? '调整日期或时间后保存，将自动更新场地占用'
+          : '选择场地与时段，提交前会实时检查是否可约'
       }
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-3.5 sm:grid-cols-2">
           <div>
-            <label htmlFor="booking-room" className="mb-1 block text-xs font-medium text-slate-700">
-              目标场地
+            <label htmlFor="booking-room" className="mb-1 block text-xs font-medium text-zinc-700">
+              场地
             </label>
-            <select
+            <Select
               id="booking-room"
               value={roomId}
               onChange={(e) => setRoomId(e.target.value)}
-              className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+              wrapperClassName="w-full"
             >
               {rooms.map((r) => (
                 <option key={r.id} value={r.id}>
@@ -194,69 +202,68 @@ export function BookingModal({
                   {r.status === 'maintenance' ? '·维护中' : ''}）
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           <div>
-            <label htmlFor="booking-date" className="mb-1 block text-xs font-medium text-slate-700">
-              预约日期
+            <label htmlFor="booking-date" className="mb-1 block text-xs font-medium text-zinc-700">
+              日期
             </label>
             <input
               id="booking-date"
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+              className="h-9 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-900 transition-colors hover:border-zinc-300 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 tabular-nums"
             />
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-3.5 sm:grid-cols-3">
           <div>
-            <label
-              htmlFor="booking-start"
-              className="mb-1 block text-xs font-medium text-slate-700"
-            >
+            <label htmlFor="booking-start" className="mb-1 block text-xs font-medium text-zinc-700">
               开始时间
             </label>
-            <select
+            <Select
               id="booking-start"
               value={startTime}
               onChange={(e) => setStartTime(e.target.value)}
-              className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm tabular-nums focus:border-indigo-500 focus:outline-none"
+              className="tabular-nums"
+              wrapperClassName="w-full"
             >
               {timeOptions.slice(0, -1).map((t) => (
                 <option key={t} value={t}>
                   {t}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           <div>
-            <label htmlFor="booking-end" className="mb-1 block text-xs font-medium text-slate-700">
+            <label htmlFor="booking-end" className="mb-1 block text-xs font-medium text-zinc-700">
               结束时间
             </label>
-            <select
+            <Select
               id="booking-end"
               value={endTime}
               onChange={(e) => setEndTime(e.target.value)}
-              className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm tabular-nums focus:border-indigo-500 focus:outline-none"
+              className="tabular-nums"
+              wrapperClassName="w-full"
             >
               {timeOptions.slice(1).map((t) => (
                 <option key={t} value={t}>
                   {t}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           <div>
             <label
               htmlFor="booking-attendees"
-              className="mb-1 block text-xs font-medium text-slate-700"
+              className="mb-1 block text-xs font-medium text-zinc-700"
             >
-              预计人数（上限 {currentRoom?.capacity ?? '-'}）
+              人数（上限 {currentRoom?.capacity ?? '-'}）
             </label>
             <input
               id="booking-attendees"
@@ -265,14 +272,14 @@ export function BookingModal({
               max={100}
               value={attendees}
               onChange={(e) => setAttendees(Number(e.target.value))}
-              className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm tabular-nums focus:border-indigo-500 focus:outline-none"
+              className="h-9 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm tabular-nums transition-colors hover:border-zinc-300 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10"
             />
           </div>
         </div>
 
         <div>
-          <label htmlFor="booking-title" className="mb-1 block text-xs font-medium text-slate-700">
-            预约主题 <span className="text-rose-500">*</span>
+          <label htmlFor="booking-title" className="mb-1 block text-xs font-medium text-zinc-700">
+            预约主题 <span className="text-rose-600">*</span>
           </label>
           <input
             id="booking-title"
@@ -282,39 +289,36 @@ export function BookingModal({
               setHasInteracted(true);
               setTitle(e.target.value);
             }}
-            placeholder="例如：软件工程课程小组讨论"
-            className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+            placeholder="例如：课题组周会、小组讨论"
+            className="h-9 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-900 placeholder:text-zinc-400 transition-colors hover:border-zinc-300 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10"
           />
         </div>
 
         <div>
-          <label
-            htmlFor="booking-purpose"
-            className="mb-1 block text-xs font-medium text-slate-700"
-          >
-            用途说明（选填）
+          <label htmlFor="booking-purpose" className="mb-1 block text-xs font-medium text-zinc-700">
+            备注说明（选填）
           </label>
           <textarea
             id="booking-purpose"
             rows={2}
             value={purpose}
             onChange={(e) => setPurpose(e.target.value)}
-            placeholder="简要说明会议内容、设备需求等，方便管理员审批"
-            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+            placeholder="补充会议内容或设备需求"
+            className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 transition-colors hover:border-zinc-300 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10"
           />
         </div>
 
-        {/* Real-time conflict / validation feedback */}
+        {/* Availability feedback */}
         {visibleIssues.length > 0 ? (
           <div
             role="alert"
-            className="rounded-xl border border-rose-200 bg-rose-50/90 p-3.5 text-xs text-rose-800"
+            className="rounded-lg border border-rose-200 bg-rose-50/70 p-3.5 text-xs text-rose-800"
           >
             <div className="flex items-start gap-2">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
               <div className="space-y-1">
-                <p className="font-semibold text-rose-900">检测到以下冲突或规则限制：</p>
-                <ul className="list-disc space-y-0.5 pl-4">
+                <p className="font-medium text-rose-900">当前时段暂不可约</p>
+                <ul className="space-y-0.5">
                   {visibleIssues.map((issue) => (
                     <li key={`${issue.field}-${issue.code}`}>{issue.message}</li>
                   ))}
@@ -323,12 +327,9 @@ export function BookingModal({
             </div>
 
             {checkResult.suggestions.length > 0 && (
-              <div className="mt-3 border-t border-rose-200/80 pt-2.5">
-                <p className="mb-2 flex items-center gap-1 font-medium text-rose-900">
-                  <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
-                  一键切换推荐空闲时段：
-                </p>
-                <div className="flex flex-wrap gap-2">
+              <div className="mt-3 border-t border-rose-200/70 pt-2.5">
+                <p className="mb-2 text-[11px] font-medium text-rose-900">附近可约时段：</p>
+                <div className="flex flex-wrap gap-1.5">
                   {checkResult.suggestions.map((slot) => (
                     <button
                       key={`${slot.startTime}-${slot.endTime}`}
@@ -337,7 +338,7 @@ export function BookingModal({
                         setStartTime(slot.startTime);
                         setEndTime(slot.endTime);
                       }}
-                      className="rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-xs font-medium text-indigo-700 shadow-xs transition-colors hover:bg-indigo-50 tabular-nums"
+                      className="rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-800 transition-colors hover:border-zinc-900 hover:bg-zinc-900 hover:text-white tabular-nums"
                     >
                       {slot.startTime}–{slot.endTime}
                     </button>
@@ -347,13 +348,13 @@ export function BookingModal({
             )}
           </div>
         ) : (
-          <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3.5 py-2.5 text-xs text-emerald-800">
+          <div className="flex items-center gap-2 rounded-lg border border-emerald-200/80 bg-emerald-50/70 px-3 py-2 text-xs text-emerald-800">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
             <span>
-              时段可用且无冲突
+              当前时段可约
               {currentRoom && !currentRoom.requiresApproval
-                ? ' · 该场地免审批，提交即锁定'
-                : ' · 提交后将进入管理员审批队列'}
+                ? '，提交后直接生效'
+                : '，提交后等待管理员审核'}
             </span>
           </div>
         )}
@@ -361,18 +362,18 @@ export function BookingModal({
         {submitError && (
           <div
             role="alert"
-            className="rounded-xl border border-rose-300 bg-rose-100/70 px-3.5 py-2.5 text-xs font-medium text-rose-800"
+            className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800"
           >
-            服务端返回错误：{submitError}
+            {submitError}
           </div>
         )}
 
-        <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
+        <div className="flex items-center justify-end gap-2 border-t border-zinc-100 pt-3">
           <Button variant="secondary" onClick={onClose}>
             取消
           </Button>
           <Button type="submit" loading={isMutating}>
-            {editingReservation ? '保存改期' : '提交预约'}
+            {editingReservation ? '保存修改' : '提交申请'}
           </Button>
         </div>
       </form>

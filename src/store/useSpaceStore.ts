@@ -135,8 +135,8 @@ export const useSpaceStore = create<SpaceState>((set, get) => ({
     set({ currentUser: found });
     get().pushToast({
       type: 'info',
-      title: `已切换视角：${found.name}`,
-      description: found.role === 'admin' ? '当前拥有审批、驳回与巡检权限' : '当前为普通预约者视角',
+      title: `已切换为${found.name}`,
+      description: found.role === 'admin' ? '管理员模式' : found.department,
     });
   },
 
@@ -147,8 +147,8 @@ export const useSpaceStore = create<SpaceState>((set, get) => ({
     set({ faultInjection: enabled });
     get().pushToast({
       type: enabled ? 'warning' : 'success',
-      title: enabled ? '已开启故障注入' : '已恢复正常接口',
-      description: enabled ? '后续 API 请求将返回模拟 500 错误' : '所有操作恢复正常响应',
+      title: enabled ? '已开启网络异常模拟' : '已恢复正常连接',
+      description: enabled ? '接下来的请求将返回 500 错误' : '所有操作已恢复正常',
     });
   },
 
@@ -175,8 +175,8 @@ export const useSpaceStore = create<SpaceState>((set, get) => ({
       set({ demoDate: date, demoTime: time });
       get().pushToast({
         type: 'info',
-        title: `演示时间已调整为 ${date} ${time}`,
-        description: '签到窗口与超时释放扫描将按此时间判定',
+        title: `系统时间已调整至 ${time}`,
+        description: date,
       });
     } catch (err) {
       get().pushToast({
@@ -204,8 +204,7 @@ export const useSpaceStore = create<SpaceState>((set, get) => ({
       });
       get().pushToast({
         type: 'success',
-        title: '演示数据已重置',
-        description: '已恢复 6 间场地与初始预约记录',
+        title: '数据已重置',
       });
     } catch (err) {
       const msg = normalizeErrorMessage(err);
@@ -222,7 +221,7 @@ export const useSpaceStore = create<SpaceState>((set, get) => ({
       set({ reservations: db.reservations, logs: db.logs, isMutating: false });
       get().pushToast({
         type: 'success',
-        title: created.status === 'approved' ? '预约成功（自动通过）' : '预约申请已提交',
+        title: created.status === 'approved' ? '预约成功' : '已提交审核',
         description: `${created.date} ${created.startTime}–${created.endTime} · 签到码 ${created.checkInCode}`,
       });
       return created;
@@ -242,8 +241,8 @@ export const useSpaceStore = create<SpaceState>((set, get) => ({
       set({ reservations: db.reservations, logs: db.logs, isMutating: false });
       get().pushToast({
         type: 'success',
-        title: '改期成功',
-        description: `新时段 ${updated.date} ${updated.startTime}–${updated.endTime}（已排除原预约冲突）`,
+        title: '改期已保存',
+        description: `已更新为 ${updated.date} ${updated.startTime}–${updated.endTime}`,
       });
       return updated;
     } catch (err) {
@@ -262,8 +261,7 @@ export const useSpaceStore = create<SpaceState>((set, get) => ({
       set({ reservations: db.reservations, logs: db.logs, isMutating: false });
       get().pushToast({
         type: 'success',
-        title: '已审批通过',
-        description: '场地时间槽已正式锁定',
+        title: '已通过审批',
       });
     } catch (err) {
       set({ isMutating: false });
@@ -282,7 +280,7 @@ export const useSpaceStore = create<SpaceState>((set, get) => ({
       await spaceApi.rejectReservation(id, reason, get().currentUser);
       const db = mockGetBootstrap();
       set({ reservations: db.reservations, logs: db.logs, isMutating: false });
-      get().pushToast({ type: 'warning', title: '已驳回预约', description: '时间槽已自动释放' });
+      get().pushToast({ type: 'warning', title: '已驳回申请', description: '该时段已重新开放' });
     } catch (err) {
       set({ isMutating: false });
       get().pushToast({
@@ -300,7 +298,7 @@ export const useSpaceStore = create<SpaceState>((set, get) => ({
       await spaceApi.cancelReservation(id, get().currentUser);
       const db = mockGetBootstrap();
       set({ reservations: db.reservations, logs: db.logs, isMutating: false });
-      get().pushToast({ type: 'info', title: '已取消预约', description: '场地时间槽已释放' });
+      get().pushToast({ type: 'info', title: '已取消预约', description: '该时段已重新开放' });
     } catch (err) {
       set({ isMutating: false });
       get().pushToast({
@@ -320,8 +318,7 @@ export const useSpaceStore = create<SpaceState>((set, get) => ({
       set({ reservations: db.reservations, logs: db.logs, isMutating: false });
       get().pushToast({
         type: 'success',
-        title: '签到核销成功',
-        description: '场地状态已更新为使用中',
+        title: '签到成功',
       });
     } catch (err) {
       set({ isMutating: false });
@@ -340,7 +337,7 @@ export const useSpaceStore = create<SpaceState>((set, get) => ({
       await spaceApi.completeReservation(id, get().currentUser);
       const db = mockGetBootstrap();
       set({ reservations: db.reservations, logs: db.logs, isMutating: false });
-      get().pushToast({ type: 'success', title: '已结束归档', description: '使用率统计已刷新' });
+      get().pushToast({ type: 'success', title: '已结束预约' });
     } catch (err) {
       set({ isMutating: false });
       get().pushToast({
@@ -360,11 +357,7 @@ export const useSpaceStore = create<SpaceState>((set, get) => ({
       set({ reservations: db.reservations, logs: db.logs, isMutating: false });
       get().pushToast({
         type: result.count > 0 ? 'warning' : 'info',
-        title:
-          result.count > 0
-            ? `已自动释放 ${result.count} 条超时预约`
-            : '巡检完成：暂无超时未签到预约',
-        description: result.count > 0 ? '对应时间槽已重新开放预约' : '所有已通过预约均在有效期内',
+        title: result.count > 0 ? `已释放 ${result.count} 条逾期预约` : '暂无逾期未签到预约',
       });
       return result.count;
     } catch (err) {

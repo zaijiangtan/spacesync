@@ -1,7 +1,8 @@
-import { Search, SlidersHorizontal, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import { CATEGORY_LABELS } from '@/config/rules';
 import type { RoomCategory } from '@/types/domain';
 import { cn } from '@/lib/cn';
+import { Select } from '@/components/ui/Select';
 
 export interface RoomFilterValue {
   keyword: string;
@@ -34,28 +35,29 @@ export function RoomFilterBar({
     value.onlyAvailable;
 
   return (
-    <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-        <div className="relative flex-1">
+    <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
           <Search
-            className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+            className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400"
             aria-hidden="true"
           />
           <input
             type="search"
             value={value.keyword}
             onChange={(e) => onChange({ ...value, keyword: e.target.value })}
-            placeholder="搜索场地编号、名称、楼宇或设备（如 A301、投影仪）"
-            className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
+            placeholder="搜索场地编号、楼宇或设备"
+            className="h-9 w-full rounded-lg border border-zinc-200 bg-white pr-3 pl-8 text-xs text-zinc-900 placeholder:text-zinc-400 transition-colors hover:border-zinc-300 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <select
+          <Select
             aria-label="按楼宇筛选"
             value={value.building}
             onChange={(e) => onChange({ ...value, building: e.target.value })}
-            className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none"
+            className="text-xs"
+            wrapperClassName="w-[116px]"
           >
             <option value="all">全部楼宇</option>
             {buildings.map((b) => (
@@ -63,15 +65,16 @@ export function RoomFilterBar({
                 {b}
               </option>
             ))}
-          </select>
+          </Select>
 
-          <select
+          <Select
             aria-label="按类型筛选"
             value={value.category}
             onChange={(e) =>
               onChange({ ...value, category: e.target.value as RoomCategory | 'all' })
             }
-            className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none"
+            className="text-xs"
+            wrapperClassName="w-[126px]"
           >
             <option value="all">全部类型</option>
             {(Object.keys(CATEGORY_LABELS) as RoomCategory[]).map((key) => (
@@ -79,56 +82,51 @@ export function RoomFilterBar({
                 {CATEGORY_LABELS[key]}
               </option>
             ))}
-          </select>
+          </Select>
 
-          <select
+          <Select
             aria-label="按最小容量筛选"
             value={value.minCapacity}
             onChange={(e) => onChange({ ...value, minCapacity: Number(e.target.value) })}
-            className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none"
+            className="text-xs"
+            wrapperClassName="w-[112px]"
           >
-            <option value={0}>不限容量</option>
-            <option value={6}>≥ 6 人</option>
-            <option value={12}>≥ 12 人</option>
-            <option value={24}>≥ 24 人</option>
-            <option value={40}>≥ 40 人</option>
-          </select>
+            <option value={0}>不限人数</option>
+            <option value={6}>6 人以上</option>
+            <option value={12}>12 人以上</option>
+            <option value={24}>24 人以上</option>
+            <option value={40}>40 人以上</option>
+          </Select>
 
           <button
             type="button"
             onClick={() => onChange({ ...value, onlyAvailable: !value.onlyAvailable })}
             className={cn(
-              'h-9 rounded-xl border px-3 text-xs font-medium transition-colors',
+              'h-9 rounded-lg border px-3 text-xs font-medium transition-colors whitespace-nowrap',
               value.onlyAvailable
-                ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50',
+                ? 'border-zinc-900 bg-zinc-900 text-white'
+                : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50',
             )}
           >
-            仅看可预约
+            仅看可约
           </button>
 
           {hasActiveFilter && (
             <button
               type="button"
               onClick={onReset}
-              className="inline-flex h-9 items-center gap-1 rounded-xl px-2.5 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+              className="inline-flex h-9 items-center gap-1 rounded-lg px-2 text-xs text-zinc-500 hover:bg-zinc-200/60 hover:text-zinc-900 whitespace-nowrap"
             >
               <X className="h-3.5 w-3.5" />
-              清空
+              重置
             </button>
           )}
         </div>
       </div>
 
-      <div className="mt-3 flex flex-col gap-1 border-t border-slate-100 pt-2.5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-          <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
-          共匹配{' '}
-          <strong className="font-semibold text-slate-900 tabular-nums">{totalMatched}</strong>{' '}
-          间校园场地
-        </span>
-        <span className="hidden sm:inline">点击场地卡片可查看日视图时间轴并检测空闲槽位</span>
-      </div>
+      <span className="text-xs text-zinc-500 whitespace-nowrap tabular-nums">
+        共 <strong className="font-medium text-zinc-900">{totalMatched}</strong> 间场地
+      </span>
     </div>
   );
 }

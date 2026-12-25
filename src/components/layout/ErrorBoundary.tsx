@@ -32,13 +32,13 @@ export class ErrorBoundary extends Component<Props, State> {
       return (
         <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
           <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-rose-100 text-rose-600">
-              <AlertTriangle className="h-6 w-6" />
+            <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-lg bg-rose-100 text-rose-700">
+              <AlertTriangle className="h-5 w-5" />
             </div>
-            <h1 className="text-lg font-semibold text-slate-900">页面渲染发生异常</h1>
-            <p className="mt-2 text-sm text-slate-600">{this.state.message}</p>
+            <h1 className="text-base font-semibold text-zinc-900">页面遇到了一点问题</h1>
+            <p className="mt-1.5 text-sm text-zinc-500">{this.state.message}</p>
             <Button className="mt-5" onClick={this.handleReload}>
-              返回场地广场
+              返回首页
             </Button>
           </div>
         </div>

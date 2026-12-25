@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Clock, MapPin, ShieldCheck, Users, Wrench, Zap } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Clock, MapPin, Users } from 'lucide-react';
 import { CATEGORY_LABELS, STATUS_META } from '@/config/rules';
 import { formatReadableDate, shiftDate } from '@/lib/time';
 import { useSpaceStore } from '@/store/useSpaceStore';
@@ -16,6 +16,7 @@ export function RoomDetailPage() {
   const { id } = useParams<{ id: string }>();
   const rooms = useSpaceStore((s) => s.rooms);
   const reservations = useSpaceStore((s) => s.reservations);
+  const currentUser = useSpaceStore((s) => s.currentUser);
   const selectedDate = useSpaceStore((s) => s.selectedDate);
   const setSelectedDate = useSpaceStore((s) => s.setSelectedDate);
   const demoDate = useSpaceStore((s) => s.demoDate);
@@ -26,6 +27,7 @@ export function RoomDetailPage() {
   const [bookingSlot, setBookingSlot] = useState<{ start: string; end: string } | null>(null);
   const [selectedRes, setSelectedRes] = useState<Reservation | null>(null);
 
+  const isAdmin = currentUser.role === 'admin';
   const room = useMemo(() => rooms.find((r) => r.id === id), [rooms, id]);
 
   const dayReservations = useMemo(
@@ -44,14 +46,14 @@ export function RoomDetailPage() {
     return (
       <EmptyState
         title="未找到该场地"
-        description="场地链接可能已失效，请返回场地广场重新选择。"
+        description="场地可能已调整或下线，请返回场地列表重新选择。"
         action={
           <Link
             to="/"
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-xs font-medium text-white hover:bg-indigo-700"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-zinc-900 px-3 text-xs font-medium text-white hover:bg-zinc-800"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            返回场地广场
+            返回场地列表
           </Link>
         }
       />
@@ -59,82 +61,79 @@ export function RoomDetailPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex items-center justify-between gap-3">
         <Link
           to="/"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-indigo-700"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 hover:text-zinc-900"
         >
-          <ArrowLeft className="h-4 w-4" />
-          返回场地广场
+          <ArrowLeft className="h-3.5 w-3.5" />
+          返回场地列表
         </Link>
-        <div className="inline-flex items-center rounded-xl border border-slate-200 bg-white p-0.5 shadow-xs">
+        <div className="inline-flex h-8 items-center rounded-lg border border-zinc-200 bg-white px-0.5">
           <button
             type="button"
             onClick={() => setSelectedDate(shiftDate(selectedDate, -1))}
-            className="rounded-lg px-2.5 py-1 text-xs text-slate-600 hover:bg-slate-100"
+            className="inline-flex h-6 w-6 items-center justify-center rounded text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
             aria-label="前一天"
           >
-            ‹
+            <ChevronLeft className="h-3.5 w-3.5" />
           </button>
-          <span className="px-3 text-xs font-semibold text-slate-900 tabular-nums">
+          <span className="px-2.5 text-xs font-medium text-zinc-900 tabular-nums">
             {formatReadableDate(selectedDate)}
           </span>
           <button
             type="button"
             onClick={() => setSelectedDate(shiftDate(selectedDate, 1))}
-            className="rounded-lg px-2.5 py-1 text-xs text-slate-600 hover:bg-slate-100"
+            className="inline-flex h-6 w-6 items-center justify-center rounded text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
             aria-label="后一天"
           >
-            ›
+            <ChevronRight className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
 
-      <Card className="overflow-hidden">
-        <div className="h-2 w-full" style={{ backgroundColor: room.accentColor }} />
-        <div className="flex flex-col justify-between gap-4 p-6 md:flex-row md:items-start">
+      <Card className="p-6">
+        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-start">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-lg bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-800">
+              <span className="rounded bg-zinc-100 px-2 py-0.5 font-mono text-xs font-semibold text-zinc-900">
                 {room.code}
               </span>
-              <span className="text-xs text-slate-500">{CATEGORY_LABELS[room.category]}</span>
+              <span className="text-xs text-zinc-500">{CATEGORY_LABELS[room.category]}</span>
               {room.status === 'maintenance' ? (
-                <Badge className="bg-slate-100 text-slate-600 ring-slate-300">
-                  <Wrench className="h-3 w-3" /> 维护中
-                </Badge>
+                <Badge className="bg-zinc-100 text-zinc-600 ring-zinc-200">维护中</Badge>
               ) : room.requiresApproval ? (
-                <Badge className="bg-indigo-50 text-indigo-700 ring-indigo-200">
-                  <ShieldCheck className="h-3 w-3" /> 需要管理员审批
-                </Badge>
+                <Badge className="bg-zinc-50 text-zinc-600 ring-zinc-200">需管理员审核</Badge>
               ) : (
                 <Badge className="bg-emerald-50 text-emerald-700 ring-emerald-200">
-                  <Zap className="h-3 w-3" /> 免审批 · 提交即锁定
+                  免审核 · 提交即生效
                 </Badge>
               )}
             </div>
-            <h1 className="mt-2.5 text-2xl font-bold text-slate-900">{room.name}</h1>
-            <p className="mt-1.5 max-w-2xl text-sm text-slate-600">{room.description}</p>
-            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600">
+            <h1 className="mt-2.5 text-xl font-semibold tracking-tight text-zinc-900">
+              {room.name}
+            </h1>
+            <p className="mt-1 max-w-2xl text-sm text-zinc-500">{room.description}</p>
+            <div className="mt-3.5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-zinc-600">
               <span className="inline-flex items-center gap-1.5">
-                <MapPin className="h-4 w-4 text-slate-400" />
+                <MapPin className="h-3.5 w-3.5 text-zinc-400" />
                 {room.building} {room.floor}
               </span>
               <span className="inline-flex items-center gap-1.5 tabular-nums">
-                <Users className="h-4 w-4 text-slate-400" />
-                最大容纳 {room.capacity} 人
+                <Users className="h-3.5 w-3.5 text-zinc-400" />
+                最多 {room.capacity} 人
               </span>
               <span className="inline-flex items-center gap-1.5 tabular-nums">
-                <Clock className="h-4 w-4 text-slate-400" />
-                开放时间 {room.openTime}–{room.closeTime}
+                <Clock className="h-3.5 w-3.5 text-zinc-400" />
+                开放 {room.openTime}–{room.closeTime}
               </span>
             </div>
             <div className="mt-3 flex flex-wrap gap-1.5">
               {room.equipment.map((eq) => (
                 <span
                   key={eq}
-                  className="rounded-lg bg-slate-50 px-2.5 py-1 text-xs text-slate-700 ring-1 ring-slate-200/80 ring-inset"
+                  className="rounded bg-zinc-50 px-2 py-0.5 text-xs text-zinc-600 ring-1 ring-zinc-200/80 ring-inset"
                 >
                   {eq}
                 </span>
@@ -147,19 +146,19 @@ export function RoomDetailPage() {
             disabled={room.status !== 'available'}
             onClick={() => setBookingSlot({ start: '11:00', end: '12:30' })}
           >
-            {room.status === 'available' ? '预约此场地' : '维护暂不可约'}
+            {room.status === 'available' ? '预约此场地' : '暂不可约'}
           </Button>
         </div>
       </Card>
 
-      <section className="space-y-3">
-        <h2 className="text-sm font-semibold text-slate-900">
-          当日时间轴（点击空白槽快速发起预约）
-        </h2>
+      <section className="space-y-2.5">
+        <h2 className="text-sm font-medium text-zinc-900">当日占用日程</h2>
         <DayTimeline
           rooms={[room]}
           reservations={reservations}
           date={selectedDate}
+          viewerUserId={currentUser.id}
+          viewerIsAdmin={isAdmin}
           nowDate={demoDate}
           nowTime={demoTime}
           onSelectEmptySlot={(_, start, end) => setBookingSlot({ start, end })}
@@ -167,40 +166,39 @@ export function RoomDetailPage() {
         />
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-sm font-semibold text-slate-900">
-          当日预约明细（{dayReservations.length} 条）
-        </h2>
+      <section className="space-y-2.5">
+        <h2 className="text-sm font-medium text-zinc-900">当日记录（{dayReservations.length}）</h2>
         {dayReservations.length === 0 ? (
-          <EmptyState
-            title="该日暂无预约记录"
-            description="点击上方时间轴任意空白槽位即可快速发起预约。"
-          />
+          <EmptyState title="当天暂无预约" description="点击上方任意空白时段即可发起预约。" />
         ) : (
           <div className="grid gap-3 md:grid-cols-2">
             {dayReservations.map((res) => {
               const meta = STATUS_META[res.status];
+              const canViewDetail = isAdmin || res.userId === currentUser.id;
               return (
                 <Card
                   key={res.id}
                   className={`p-4 transition-colors ${
-                    selectedRes?.id === res.id ? 'border-indigo-400 ring-2 ring-indigo-100' : ''
+                    selectedRes?.id === res.id ? 'border-zinc-900 ring-1 ring-zinc-900/10' : ''
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h3 className="text-sm font-semibold text-slate-900">{res.title}</h3>
-                      <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
-                        {res.startTime}–{res.endTime} · {res.userName}（{res.attendees} 人）
+                      <h3 className="text-sm font-medium text-zinc-900">
+                        {canViewDetail ? res.title : '已被预约'}
+                      </h3>
+                      <p className="mt-0.5 text-xs text-zinc-500 tabular-nums">
+                        {res.startTime}–{res.endTime}
+                        {canViewDetail ? ` · ${res.userName}（${res.attendees} 人）` : ''}
                       </p>
                     </div>
                     <Badge className={meta.badgeClass} dotClass={meta.dotClass}>
                       {meta.label}
                     </Badge>
                   </div>
-                  {res.rejectReason && (
+                  {canViewDetail && res.rejectReason && (
                     <p className="mt-2 rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs text-rose-700">
-                      驳回原因：{res.rejectReason}
+                      未通过原因：{res.rejectReason}
                     </p>
                   )}
                 </Card>

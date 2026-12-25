@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Calendar, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { STATUS_META } from '@/config/rules';
 import { formatReadableDate, shiftDate } from '@/lib/time';
 import { useSpaceStore } from '@/store/useSpaceStore';
@@ -14,6 +14,7 @@ import { ErrorState } from '@/components/ui/Feedback';
 export function TimelinePage() {
   const rooms = useSpaceStore((s) => s.rooms);
   const reservations = useSpaceStore((s) => s.reservations);
+  const currentUser = useSpaceStore((s) => s.currentUser);
   const selectedDate = useSpaceStore((s) => s.selectedDate);
   const setSelectedDate = useSpaceStore((s) => s.setSelectedDate);
   const demoDate = useSpaceStore((s) => s.demoDate);
@@ -28,6 +29,8 @@ export function TimelinePage() {
   } | null>(null);
   const [focusedReservation, setFocusedReservation] = useState<Reservation | null>(null);
 
+  const isAdmin = currentUser.role === 'admin';
+
   const handleSelectEmpty = (room: Room, startTime: string, endTime: string) => {
     setSlotDraft({ roomId: room.id, startTime, endTime });
   };
@@ -36,48 +39,52 @@ export function TimelinePage() {
     ? rooms.find((r) => r.id === focusedReservation.roomId)
     : undefined;
 
+  const canViewFocused =
+    focusedReservation && (isAdmin || focusedReservation.userId === currentUser.id);
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">多场地横向对比时间轴</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            一屏掌握全校 6 间场地的全天占用情况，点击任意空白时间槽即可快速发起预约并自动检测冲突。
+          <h1 className="text-xl font-semibold tracking-tight text-zinc-900">日程总览</h1>
+          <p className="mt-1 text-sm text-zinc-500">
+            按场地查看全天占用情况，点击空白时段即可发起预约。
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center rounded-xl border border-slate-200 bg-white p-0.5 shadow-xs">
+          <div className="inline-flex h-9 items-center rounded-lg border border-zinc-200 bg-white px-0.5">
             <button
               type="button"
               onClick={() => setSelectedDate(shiftDate(selectedDate, -1))}
-              className="rounded-lg px-2.5 py-1.5 text-xs text-slate-600 hover:bg-slate-100"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
               aria-label="前一天"
             >
-              ‹
+              <ChevronLeft className="h-4 w-4" />
             </button>
             <input
               type="date"
-              aria-label="选择对比日期"
+              aria-label="选择日期"
               value={selectedDate}
               onChange={(e) => {
                 if (e.target.value) setSelectedDate(e.target.value);
               }}
-              className="bg-transparent px-2 text-xs font-semibold text-slate-800 focus:outline-none tabular-nums"
+              className="bg-transparent px-1.5 text-xs font-medium text-zinc-900 focus:outline-none tabular-nums"
             />
             <button
               type="button"
               onClick={() => setSelectedDate(shiftDate(selectedDate, 1))}
-              className="rounded-lg px-2.5 py-1.5 text-xs text-slate-600 hover:bg-slate-100"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
               aria-label="后一天"
             >
-              ›
+              <ChevronRight className="h-4 w-4" />
             </button>
           </div>
-          <Button variant="secondary" size="sm" onClick={() => setSelectedDate(demoDate)}>
-            <Calendar className="h-3.5 w-3.5" />
-            回到演示日
-          </Button>
+          {selectedDate !== demoDate && (
+            <Button variant="secondary" size="sm" onClick={() => setSelectedDate(demoDate)}>
+              回到今天
+            </Button>
+          )}
           <Button
             size="sm"
             onClick={() =>
@@ -94,10 +101,7 @@ export function TimelinePage() {
         </div>
       </div>
 
-      <p className="text-xs text-slate-500">
-        当前查看：<strong className="text-slate-900">{formatReadableDate(selectedDate)}</strong> ·
-        红色竖线代表当前演示基准时间（{demoTime}）
-      </p>
+      <p className="text-xs text-zinc-500">{formatReadableDate(selectedDate)}</p>
 
       {error ? (
         <ErrorState message={error} onRetry={() => void refreshData()} />
@@ -106,6 +110,8 @@ export function TimelinePage() {
           rooms={rooms}
           reservations={reservations}
           date={selectedDate}
+          viewerUserId={currentUser.id}
+          viewerIsAdmin={isAdmin}
           nowDate={demoDate}
           nowTime={demoTime}
           onSelectEmptySlot={handleSelectEmpty}
@@ -114,11 +120,11 @@ export function TimelinePage() {
       )}
 
       {focusedReservation && (
-        <Card className="flex flex-col justify-between gap-3 border-indigo-200 bg-indigo-50/40 p-4 sm:flex-row sm:items-center">
+        <Card className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-semibold text-slate-900">
-                {focusedReservation.title}
+              <span className="text-sm font-medium text-zinc-900">
+                {canViewFocused ? focusedReservation.title : '该时段已被占用'}
               </span>
               <Badge
                 className={STATUS_META[focusedReservation.status].badgeClass}
@@ -127,14 +133,16 @@ export function TimelinePage() {
                 {STATUS_META[focusedReservation.status].label}
               </Badge>
             </div>
-            <p className="mt-1 text-xs text-slate-600 tabular-nums">
+            <p className="mt-1 text-xs text-zinc-500 tabular-nums">
               {focusedRoom?.name ?? focusedReservation.roomId} · {focusedReservation.date}{' '}
-              {focusedReservation.startTime}–{focusedReservation.endTime} · 申请人：
-              {focusedReservation.userName}（{focusedReservation.attendees} 人）
+              {focusedReservation.startTime}–{focusedReservation.endTime}
+              {canViewFocused
+                ? ` · ${focusedReservation.userName}（${focusedReservation.attendees} 人）`
+                : ''}
             </p>
           </div>
           <Button variant="ghost" size="sm" onClick={() => setFocusedReservation(null)}>
-            收起详情
+            关闭
           </Button>
         </Card>
       )}

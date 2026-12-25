@@ -14,12 +14,12 @@ import { cn } from '@/lib/cn';
 
 const STATUS_TABS: Array<{ key: ReservationStatus | 'all'; label: string }> = [
   { key: 'all', label: '全部' },
-  { key: 'pending', label: '待审批' },
+  { key: 'pending', label: '待审核' },
   { key: 'approved', label: '已通过' },
   { key: 'checked_in', label: '使用中' },
-  { key: 'completed', label: '已完成' },
-  { key: 'rejected', label: '已驳回' },
-  { key: 'expired_released', label: '超时释放' },
+  { key: 'completed', label: '已结束' },
+  { key: 'rejected', label: '未通过' },
+  { key: 'expired_released', label: '逾期释放' },
   { key: 'cancelled', label: '已取消' },
 ];
 
@@ -59,13 +59,10 @@ export function MyBookingsPage() {
     <div className="space-y-5">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            {currentUser.role === 'admin' ? '全校预约记录（管理员视角）' : '我的预约'}
+          <h1 className="text-xl font-semibold tracking-tight text-zinc-900">
+            {currentUser.role === 'admin' ? '全部预约' : '我的预约'}
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            当前身份：<strong>{currentUser.name}</strong>（{currentUser.department}）·
-            支持改期（排除自身重算冲突）、签到核销与主动取消释放槽位。
-          </p>
+          <p className="mt-1 text-sm text-zinc-500">管理已提交的预约，支持改期、签到或取消。</p>
         </div>
         <Button onClick={() => setCreatingOpen(true)}>
           <Plus className="h-4 w-4" />
@@ -73,7 +70,7 @@ export function MyBookingsPage() {
         </Button>
       </div>
 
-      {/* Status filter pills */}
+      {/* Status filter tabs */}
       <div className="flex flex-wrap gap-1.5">
         {STATUS_TABS.map((tab) => (
           <button
@@ -81,10 +78,10 @@ export function MyBookingsPage() {
             type="button"
             onClick={() => setStatusFilter(tab.key)}
             className={cn(
-              'rounded-full px-3 py-1.5 text-xs font-medium transition-colors',
+              'rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors',
               statusFilter === tab.key
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50',
+                ? 'bg-zinc-900 text-white'
+                : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900',
             )}
           >
             {tab.label}
@@ -96,16 +93,16 @@ export function MyBookingsPage() {
         <ErrorState message={error} onRetry={() => void refreshData()} />
       ) : visibleList.length === 0 ? (
         <EmptyState
-          title="当前筛选下暂无预约记录"
-          description="点击「新建预约」或在顶部演示工具中切换其他用户视角查看。"
+          title="暂无相关预约"
+          description="当前筛选条件下没有记录，你可以新建预约或切换状态查看。"
           action={
             <Button variant="secondary" size="sm" onClick={() => setStatusFilter('all')}>
-              查看全部状态
+              查看全部
             </Button>
           }
         />
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {visibleList.map((item) => {
             const room = roomMap.get(item.roomId);
             const meta = STATUS_META[item.status];
@@ -115,37 +112,34 @@ export function MyBookingsPage() {
             const windowState = canCheckIn ? getCheckInWindowState(item, demoDate, demoTime) : null;
 
             return (
-              <Card key={item.id} className="p-5">
+              <Card key={item.id} className="p-4 sm:p-5">
                 <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge className={meta.badgeClass} dotClass={meta.dotClass}>
                         {meta.label}
                       </Badge>
-                      <span className="text-xs font-semibold text-slate-500">
-                        {room?.code ?? item.roomId} · {room?.building ?? ''}
+                      <span className="font-mono text-xs font-medium text-zinc-500">
+                        {room?.code ?? item.roomId}
                       </span>
-                      <h2 className="text-base font-semibold text-slate-900">{item.title}</h2>
+                      <h2 className="text-sm font-semibold text-zinc-900">{item.title}</h2>
                     </div>
 
-                    <p className="text-xs text-slate-600 tabular-nums">
-                      时间：
-                      <strong>
-                        {item.date} {item.startTime}–{item.endTime}
-                      </strong>{' '}
-                      · 人数 {item.attendees} 人 · 申请人 {item.userName}
+                    <p className="text-xs text-zinc-600 tabular-nums">
+                      {item.date} {item.startTime}–{item.endTime} · {room?.building ?? ''} ·{' '}
+                      {item.attendees} 人{currentUser.role === 'admin' && ` · ${item.userName}`}
                       {item.status === 'approved' && (
                         <>
                           {' '}
                           · 签到码{' '}
-                          <span className="rounded bg-indigo-50 px-1.5 py-0.5 font-mono font-semibold text-indigo-700">
+                          <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono font-semibold text-zinc-900">
                             {item.checkInCode}
                           </span>
                         </>
                       )}
                     </p>
 
-                    <p className="text-xs text-slate-500">用途：{item.purpose}</p>
+                    {item.purpose && <p className="text-xs text-zinc-500">{item.purpose}</p>}
 
                     {windowState && (
                       <p
@@ -154,13 +148,13 @@ export function MyBookingsPage() {
                           windowState.allowed ? 'text-emerald-700' : 'text-amber-700',
                         )}
                       >
-                        签到状态：{windowState.reason}
+                        {windowState.reason}
                       </p>
                     )}
 
                     {item.rejectReason && (
                       <p className="rounded-lg bg-rose-50 px-3 py-1.5 text-xs text-rose-700">
-                        驳回原因：{item.rejectReason}
+                        未通过原因：{item.rejectReason}
                       </p>
                     )}
                   </div>
@@ -173,7 +167,7 @@ export function MyBookingsPage() {
                         onClick={() => setCheckingIn(item)}
                       >
                         <KeyRound className="h-3.5 w-3.5" />
-                        签到核销
+                        签到
                       </Button>
                     )}
 
@@ -185,7 +179,7 @@ export function MyBookingsPage() {
                         onClick={() => void completeBooking(item.id)}
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        结束归档
+                        结束使用
                       </Button>
                     )}
 
@@ -222,7 +216,7 @@ export function MyBookingsPage() {
                         <Button
                           size="sm"
                           variant="ghost"
-                          className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                          className="text-rose-700 hover:bg-rose-50 hover:text-rose-800"
                           onClick={() => setConfirmCancelId(item.id)}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
