@@ -11,6 +11,7 @@ import {
   mockResetDemo,
   mockRunAutoRelease,
   mockUpdateDemoClock,
+  mockUpdateRoomStatus,
 } from '@/api/mockServer';
 import { MOCK_USERS } from '@/config/rules';
 
@@ -100,5 +101,13 @@ describe('mockServer atomic rules and state machine', () => {
     expect(() => mockCheckInReservation('res-1001', '0000', userLin)).toThrowError(/不正确/);
     const checked = mockCheckInReservation('res-1001', '4821', userLin);
     expect(checked.status).toBe('checked_in');
+  });
+
+  it('allows only admins to toggle room maintenance and restore availability', () => {
+    expect(() => mockUpdateRoomStatus('room-a305', 'available', userLin)).toThrowError(/管理员/);
+    const restored = mockUpdateRoomStatus('room-a305', 'available', admin);
+    expect(restored.status).toBe('available');
+    const back = mockUpdateRoomStatus('room-a305', 'maintenance', admin);
+    expect(back.status).toBe('maintenance');
   });
 });

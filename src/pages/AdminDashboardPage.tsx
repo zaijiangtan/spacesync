@@ -28,6 +28,7 @@ export function AdminDashboardPage() {
   const approveBooking = useSpaceStore((s) => s.approveBooking);
   const rejectBooking = useSpaceStore((s) => s.rejectBooking);
   const runAutoReleaseScan = useSpaceStore((s) => s.runAutoReleaseScan);
+  const updateRoomStatus = useSpaceStore((s) => s.updateRoomStatus);
 
   const [rejectTargetId, setRejectTargetId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState('');
@@ -190,6 +191,61 @@ export function AdminDashboardPage() {
 
           {/* Utilization Charts */}
           <UtilizationChart utilizations={utilizations} breakdown={breakdown} date={selectedDate} />
+
+          {/* Room Status Management */}
+          <section className="space-y-3">
+            <h2 className="text-sm font-medium text-zinc-900">场地开放状态</h2>
+            <Card className="divide-y divide-zinc-100 overflow-hidden">
+              {rooms.map((room) => {
+                const isMaintenance = room.status === 'maintenance';
+                return (
+                  <div
+                    key={room.id}
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="inline-flex h-6 w-12 shrink-0 items-center justify-center rounded bg-zinc-100 font-mono text-[11px] font-semibold text-zinc-900">
+                        {room.code}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-zinc-900">{room.name}</p>
+                        <p className="text-[11px] text-zinc-500 tabular-nums">
+                          {room.building} {room.floor} · {room.capacity} 人 · {room.openTime}–
+                          {room.closeTime}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      <Badge
+                        className={
+                          isMaintenance
+                            ? 'bg-zinc-100 text-zinc-600 ring-zinc-200'
+                            : 'bg-emerald-50 text-emerald-800 ring-emerald-200/80'
+                        }
+                        dotClass={isMaintenance ? 'bg-zinc-400' : 'bg-emerald-600'}
+                      >
+                        {isMaintenance ? '维护中' : '开放中'}
+                      </Badge>
+                      <Button
+                        size="sm"
+                        variant={isMaintenance ? 'success' : 'secondary'}
+                        disabled={isMutating}
+                        onClick={() =>
+                          void updateRoomStatus(
+                            room.id,
+                            isMaintenance ? 'available' : 'maintenance',
+                          )
+                        }
+                      >
+                        {isMaintenance ? '恢复开放' : '设为维护'}
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </Card>
+          </section>
 
           {/* Audit Log */}
           <section className="space-y-3">

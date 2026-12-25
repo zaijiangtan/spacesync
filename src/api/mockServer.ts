@@ -455,6 +455,38 @@ export function mockRunAutoRelease(): { released: Reservation[]; count: number }
   return { released: releasedList, count: releasedList.length };
 }
 
+export function mockUpdateRoomStatus(roomId: string, status: Room['status'], actor: User): Room {
+  if (actor.role !== 'admin') {
+    throw new ApiError({ code: 'FORBIDDEN', status: 403, message: '仅场地管理员可调整场地状态' });
+  }
+  const db = loadDb();
+  const target = db.rooms.find((r) => r.id === roomId);
+  if (!target) {
+    throw new ApiError({ code: 'ROOM_NOT_FOUND', status: 404, message: '未找到对应场地' });
+  }
+  const updated: Room = { ...target, status };
+  db.rooms = db.rooms.map((r) => (r.id === roomId ? updated : r));
+  db.logs = [
+    {
+      id: nextId('log'),
+      reservationId: '-',
+      roomId: updated.id,
+      roomName: updated.name,
+      action: 'room_status' as const,
+      actorName: actor.name,
+      actorRole: actor.role,
+      summary:
+        status === 'available'
+          ? `将「${updated.name}」恢复为可预约状态`
+          : `将「${updated.name}」设为维护中，暂停接受新预约`,
+      timestamp: nowIso(db.demoDate, db.demoTime),
+    },
+    ...db.logs,
+  ].slice(0, 100);
+  saveDb(db);
+  return updated;
+}
+
 export function mockUpdateDemoClock(
   demoDate: string,
   demoTime: string,

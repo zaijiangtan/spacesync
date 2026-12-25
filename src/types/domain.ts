@@ -68,7 +68,8 @@ export type LogAction =
   | 'check_in'
   | 'complete'
   | 'cancel'
-  | 'auto_release';
+  | 'auto_release'
+  | 'room_status';
 
 export interface ReservationLog {
   id: string;

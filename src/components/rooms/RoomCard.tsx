@@ -164,7 +164,9 @@ export function RoomCard({
         </div>
 
         {/* Explicit booked ranges (readable on mobile without hover) */}
-        {activeReservations.length > 0 ? (
+        {room.status === 'maintenance' ? (
+          <p className="mt-2 text-[10px] text-zinc-500">场地维护中，暂停接受新预约</p>
+        ) : activeReservations.length > 0 ? (
           <div className="mt-2 flex flex-wrap gap-1">
             {activeReservations.slice(0, 3).map((res) => {
               const dot =

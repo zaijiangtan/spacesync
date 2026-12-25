@@ -107,7 +107,7 @@ export function createSeedRooms(): Room[] {
       openTime: '08:00',
       closeTime: '22:00',
       requiresApproval: false,
-      description: '靠近东侧露台的小型讨论间，目前正在升级无线投屏模块，维护中暂不开放。',
+      description: '靠近东侧露台的小型讨论间，配备智能白板与投影设备，适合小组讨论与头脑风暴。',
       accentColor: '#64748B',
       status: 'maintenance',
     },

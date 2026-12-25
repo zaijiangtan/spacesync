@@ -51,6 +51,7 @@ interface SpaceState {
   checkInBooking: (id: string, code: string) => Promise<void>;
   completeBooking: (id: string) => Promise<void>;
   runAutoReleaseScan: () => Promise<number>;
+  updateRoomStatus: (roomId: string, status: Room['status']) => Promise<void>;
 
   pushToast: (toast: Omit<ToastMessage, 'id'>) => void;
   dismissToast: (id: string) => void;
@@ -365,6 +366,28 @@ export const useSpaceStore = create<SpaceState>((set, get) => ({
       get().pushToast({
         type: 'error',
         title: '巡检失败',
+        description: normalizeErrorMessage(err),
+      });
+      throw err;
+    }
+  },
+
+  updateRoomStatus: async (roomId, status) => {
+    set({ isMutating: true });
+    try {
+      const updated = await spaceApi.updateRoomStatus(roomId, status, get().currentUser);
+      const db = mockGetBootstrap();
+      set({ rooms: db.rooms, logs: db.logs, isMutating: false });
+      get().pushToast({
+        type: 'success',
+        title:
+          status === 'available' ? `${updated.code} 已恢复开放` : `${updated.code} 已设为维护中`,
+      });
+    } catch (err) {
+      set({ isMutating: false });
+      get().pushToast({
+        type: 'error',
+        title: '更新场地状态失败',
         description: normalizeErrorMessage(err),
       });
       throw err;

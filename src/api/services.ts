@@ -15,8 +15,9 @@ import {
   mockResetDemo,
   mockRunAutoRelease,
   mockUpdateDemoClock,
+  mockUpdateRoomStatus,
 } from '@/api/mockServer';
-import type { BookingDraft, User } from '@/types/domain';
+import type { BookingDraft, Room, User } from '@/types/domain';
 
 export const spaceApi = {
   bootstrap: (options?: RequestOptions) => executeRequest(() => mockGetBootstrap(), options),
@@ -53,6 +54,12 @@ export const spaceApi = {
   completeReservation: (reservationId: string, actor: User, options?: RequestOptions) =>
     executeRequest(() => mockCompleteReservation(reservationId, actor), options),
   runAutoRelease: (options?: RequestOptions) => executeRequest(() => mockRunAutoRelease(), options),
+  updateRoomStatus: (
+    roomId: string,
+    status: Room['status'],
+    actor: User,
+    options?: RequestOptions,
+  ) => executeRequest(() => mockUpdateRoomStatus(roomId, status, actor), options),
   updateDemoClock: (demoDate: string, demoTime: string, options?: RequestOptions) =>
     executeRequest(() => mockUpdateDemoClock(demoDate, demoTime), { ...options, delayMs: 60 }),
   resetDemo: (options?: RequestOptions) =>
