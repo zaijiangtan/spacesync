@@ -69,7 +69,12 @@ export function UtilizationChart({
                   fontSize: '12px',
                 }}
               />
-              <Bar dataKey="utilizationRate" radius={[6, 6, 0, 0]} maxBarSize={44}>
+              <Bar
+                dataKey="utilizationRate"
+                radius={[6, 6, 0, 0]}
+                maxBarSize={44}
+                animationDuration={300}
+              >
                 {utilizations.map((entry) => (
                   <Cell
                     key={entry.roomId}
@@ -97,6 +102,7 @@ export function UtilizationChart({
                 innerRadius={48}
                 outerRadius={76}
                 paddingAngle={2}
+                animationDuration={300}
               >
                 {breakdown.map((entry) => (
                   <Cell key={entry.status} fill={STATUS_COLORS[entry.status]} />

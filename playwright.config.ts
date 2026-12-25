@@ -21,7 +21,12 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      use: {
+        ...devices['Desktop Chrome'],
+        ...(process.env.PLAYWRIGHT_CHROME_PATH
+          ? { launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROME_PATH } }
+          : {}),
+      },
     },
   ],
 });

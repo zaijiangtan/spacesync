@@ -120,14 +120,14 @@ export function RoomFilterBar({
         </div>
       </div>
 
-      <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5 text-xs text-slate-500">
-        <span className="inline-flex items-center gap-1.5">
-          <SlidersHorizontal className="h-3.5 w-3.5" />
+      <div className="mt-3 flex flex-col gap-1 border-t border-slate-100 pt-2.5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+          <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
           共匹配{' '}
           <strong className="font-semibold text-slate-900 tabular-nums">{totalMatched}</strong>{' '}
           间校园场地
         </span>
-        <span>点击场地卡片可查看日视图时间轴并检测空闲槽位</span>
+        <span className="hidden sm:inline">点击场地卡片可查看日视图时间轴并检测空闲槽位</span>
       </div>
     </div>
   );

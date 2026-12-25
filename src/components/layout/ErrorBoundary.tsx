@@ -24,7 +24,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   handleReload = (): void => {
     this.setState({ hasError: false, message: '' });
-    window.location.href = '/';
+    window.location.href = import.meta.env.BASE_URL || '/';
   };
 
   render(): ReactNode {

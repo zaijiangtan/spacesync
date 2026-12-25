@@ -16,7 +16,7 @@ interface DayTimelineProps {
   onSelectReservation?: (reservation: Reservation) => void;
 }
 
-const SLOT_WIDTH = 44; // px per 30-min slot
+const SLOT_WIDTH = 36; // px per 30-min slot (fits 08:00-22:00 cleanly on 1280px screens)
 
 export function DayTimeline({
   rooms,
@@ -74,10 +74,10 @@ export function DayTimeline({
       </div>
 
       <div className="timeline-scroll overflow-x-auto">
-        <div style={{ minWidth: `${210 + gridWidth}px` }}>
+        <div style={{ minWidth: `${180 + gridWidth}px` }}>
           {/* Time Ruler Header */}
           <div className="flex border-b border-slate-200 bg-slate-50/80">
-            <div className="sticky left-0 z-20 flex w-[210px] shrink-0 items-center border-r border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-semibold text-slate-600">
+            <div className="sticky left-0 z-20 flex w-[180px] shrink-0 items-center border-r border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-600">
               场地 / 时间刻度
             </div>
             <div className="relative flex" style={{ width: `${gridWidth}px` }}>
@@ -106,7 +106,7 @@ export function DayTimeline({
                 key={room.id}
                 className="flex border-b border-slate-100 last:border-b-0 hover:bg-slate-50/40"
               >
-                <div className="sticky left-0 z-10 flex w-[210px] shrink-0 flex-col justify-center border-r border-slate-200 bg-white px-4 py-3">
+                <div className="sticky left-0 z-10 flex w-[180px] shrink-0 flex-col justify-center border-r border-slate-200 bg-white px-3 py-3">
                   <div className="flex items-center gap-2">
                     <span
                       className="h-2.5 w-2.5 rounded-full shrink-0"
