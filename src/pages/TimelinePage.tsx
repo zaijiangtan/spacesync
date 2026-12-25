@@ -46,8 +46,11 @@ export function TimelinePage() {
     <div className="space-y-4">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-zinc-900">日程总览</h1>
-          <p className="mt-1 text-sm text-zinc-500">
+          <h1 className="flex items-center gap-2.5 text-[22px] font-semibold tracking-tight text-[#111111]">
+            <span className="h-5 w-[3px] bg-[#930a41]" aria-hidden="true" />
+            日程总览
+          </h1>
+          <p className="mt-1 text-sm text-[#666666]">
             按场地查看全天占用情况，点击空白时段即可发起预约。
           </p>
         </div>

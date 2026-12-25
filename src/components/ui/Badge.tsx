@@ -11,7 +11,7 @@ export function Badge({ children, className, dotClass }: BadgeProps) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset whitespace-nowrap',
+        'inline-flex items-center gap-1.5 rounded-[2px] px-2 py-0.5 text-xs font-medium ring-1 ring-inset whitespace-nowrap',
         className ?? 'bg-zinc-100 text-zinc-700 ring-zinc-200',
       )}
     >

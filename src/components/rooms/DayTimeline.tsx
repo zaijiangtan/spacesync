@@ -18,7 +18,7 @@ interface DayTimelineProps {
   onSelectReservation?: (reservation: Reservation) => void;
 }
 
-const SLOT_WIDTH = 34; // px per 30-min slot (fits 08:00-22:00 cleanly inside max-w-6xl)
+const SLOT_WIDTH = 34;
 
 export function DayTimeline({
   rooms,
@@ -48,27 +48,27 @@ export function DayTimeline({
   const hours = Array.from({ length: endHour - startHour }, (_, idx) => startHour + idx);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-[#E5E5E0] bg-white shadow-[0_1px_2px_rgba(24,24,27,0.03)]">
-      {/* Compact Legend */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 px-4 py-2.5 text-xs">
-        <div className="flex flex-wrap items-center gap-3.5 text-zinc-600">
+    <div className="overflow-hidden rounded-[2px] border border-[#e5e5e5] border-t-2 border-t-[#930a41] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
+      {/* Legend */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#efefef] px-4 py-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-4 text-[#555555]">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-[3px] border border-emerald-300 bg-emerald-50" />
+            <span className="h-2.5 w-2.5 rounded-[1px] border border-[#930a41]/60 bg-[#fdf2f6]" />
             已预约
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-[3px] border border-amber-300 bg-amber-50" />
+            <span className="h-2.5 w-2.5 rounded-[1px] border border-[#d89f3a] bg-[#fcf7ec]" />
             待审核
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-[3px] border border-blue-300 bg-blue-50" />
+            <span className="h-2.5 w-2.5 rounded-[1px] border border-[#0a50a7]/60 bg-[#eef4fc]" />
             使用中
           </span>
-          <span className="hidden text-zinc-400 sm:inline">点击空白时段可直接发起预约</span>
+          <span className="hidden text-[#888888] sm:inline">点击空白时段可直接发起预约</span>
         </div>
         {showNowLine && (
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-rose-600 tabular-nums">
-            <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#930a41] tabular-nums">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#930a41]" />
             当前 {nowTime}
           </span>
         )}
@@ -76,16 +76,15 @@ export function DayTimeline({
 
       <div className="timeline-scroll overflow-x-auto">
         <div style={{ minWidth: `${164 + gridWidth}px` }}>
-          {/* Time Ruler Header */}
-          <div className="flex border-b border-zinc-200 bg-zinc-50/90">
-            <div className="sticky left-0 z-20 flex w-[164px] shrink-0 items-center border-r border-zinc-200 bg-zinc-50 px-3 py-2 text-[11px] font-medium text-zinc-500">
+          <div className="flex border-b border-[#e5e5e5] bg-[#f8f8f7]">
+            <div className="sticky left-0 z-20 flex w-[164px] shrink-0 items-center border-r border-[#e5e5e5] bg-[#f8f8f7] px-3 py-2 text-[11px] font-medium text-[#666666]">
               场地
             </div>
             <div className="relative flex" style={{ width: `${gridWidth}px` }}>
               {hours.map((h) => (
                 <div
                   key={h}
-                  className="shrink-0 border-r border-zinc-200/70 px-1 py-2 text-[11px] font-medium text-zinc-500 tabular-nums"
+                  className="font-editorial shrink-0 border-r border-[#e5e5e5] px-1 py-2 text-[11px] font-medium text-[#555555] tabular-nums"
                   style={{ width: `${SLOT_WIDTH * 2}px` }}
                 >
                   {String(h).padStart(2, '0')}
@@ -94,7 +93,6 @@ export function DayTimeline({
             </div>
           </div>
 
-          {/* Room Rows */}
           {rooms.map((room) => {
             const roomOpen = parseTimeToMinutes(room.openTime) ?? startMinutes;
             const roomClose = parseTimeToMinutes(room.closeTime) ?? endMinutes;
@@ -105,22 +103,21 @@ export function DayTimeline({
             return (
               <div
                 key={room.id}
-                className="flex border-b border-zinc-100 last:border-b-0 hover:bg-zinc-50/50"
+                className="flex border-b border-[#efefef] last:border-b-0 hover:bg-[#fafaf9]"
               >
-                <div className="sticky left-0 z-10 flex w-[164px] shrink-0 flex-col justify-center border-r border-zinc-200 bg-white px-3 py-2.5">
+                <div className="sticky left-0 z-10 flex w-[164px] shrink-0 flex-col justify-center border-r border-[#e5e5e5] bg-white px-3 py-2.5">
                   <div className="flex items-center gap-1.5">
-                    <span className="font-mono text-xs font-semibold text-zinc-900">
+                    <span className="font-editorial text-xs font-bold text-[#930a41]">
                       {room.code}
                     </span>
-                    <span className="truncate text-[11px] text-zinc-500">{room.building}</span>
+                    <span className="truncate text-[11px] text-[#555555]">{room.building}</span>
                   </div>
-                  <span className="mt-0.5 truncate text-[11px] text-zinc-400 tabular-nums">
+                  <span className="mt-0.5 truncate text-[11px] text-[#888888] tabular-nums">
                     {room.capacity} 人 · {room.openTime}–{room.closeTime}
                   </span>
                 </div>
 
                 <div className="relative h-14 shrink-0" style={{ width: `${gridWidth}px` }}>
-                  {/* 30-min clickable background slots */}
                   <div className="absolute inset-0 flex">
                     {Array.from({ length: totalSlots }, (_, idx) => {
                       const slotStart = startMinutes + idx * 30;
@@ -155,10 +152,10 @@ export function DayTimeline({
                           }
                           className={cn(
                             'h-full shrink-0 border-r transition-colors',
-                            isHourBoundary ? 'border-zinc-200/70' : 'border-zinc-100',
+                            isHourBoundary ? 'border-[#e5e5e5]' : 'border-[#f3f3f3]',
                             isClosed
-                              ? 'cursor-not-allowed bg-zinc-100/70 bg-[repeating-linear-gradient(45deg,transparent,transparent_5px,rgba(113,113,122,0.08)_5px,rgba(113,113,122,0.08)_10px)]'
-                              : 'hover:bg-zinc-900/[0.04] focus-visible:z-10 focus-visible:bg-zinc-900/[0.06]',
+                              ? 'cursor-not-allowed bg-[#f2f2f0] bg-[repeating-linear-gradient(45deg,transparent,transparent_5px,rgba(147,10,65,0.05)_5px,rgba(147,10,65,0.05)_10px)]'
+                              : 'hover:bg-[#fdf2f6] focus-visible:z-10 focus-visible:bg-[#fdf2f6]',
                           )}
                           style={{ width: `${SLOT_WIDTH}px` }}
                         />
@@ -166,7 +163,6 @@ export function DayTimeline({
                     })}
                   </div>
 
-                  {/* Reservation Blocks */}
                   {roomBookings.map((item) => {
                     const s = Math.max(startMinutes, parseTimeToMinutes(item.startTime) ?? 0);
                     const e = Math.min(endMinutes, parseTimeToMinutes(item.endTime) ?? 0);
@@ -191,7 +187,7 @@ export function DayTimeline({
                         style={{ left: `${left}px`, width: `${width}px` }}
                         title={`${displayTitle} · ${item.startTime}–${item.endTime}`}
                         className={cn(
-                          'absolute top-1.5 bottom-1.5 z-[5] flex flex-col justify-center overflow-hidden rounded-md border px-1.5 text-left transition-opacity hover:opacity-90',
+                          'absolute top-1.5 bottom-1.5 z-[5] flex flex-col justify-center overflow-hidden rounded-[2px] border px-1.5 text-left transition-opacity hover:opacity-90',
                           meta.blockClass,
                         )}
                       >
@@ -205,10 +201,9 @@ export function DayTimeline({
                     );
                   })}
 
-                  {/* Current Time Indicator */}
                   {nowLeft !== null && (
                     <div
-                      className="pointer-events-none absolute top-0 bottom-0 z-[8] w-px bg-rose-500"
+                      className="pointer-events-none absolute top-0 bottom-0 z-[8] w-px bg-[#930a41]"
                       style={{ left: `${nowLeft}px` }}
                       aria-hidden="true"
                     />

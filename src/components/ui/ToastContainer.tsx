@@ -4,27 +4,27 @@ import { cn } from '@/lib/cn';
 
 const TOAST_STYLE: Record<
   ToastType,
-  { wrap: string; icon: typeof CheckCircle2; iconColor: string }
+  { border: string; icon: typeof CheckCircle2; iconColor: string }
 > = {
   success: {
-    wrap: 'border-zinc-200 bg-white text-zinc-900',
+    border: 'border-l-[#0a50a7]',
     icon: CheckCircle2,
-    iconColor: 'text-emerald-600',
+    iconColor: 'text-[#0a50a7]',
   },
   error: {
-    wrap: 'border-rose-200 bg-white text-zinc-900',
+    border: 'border-l-[#930a41]',
     icon: AlertCircle,
-    iconColor: 'text-rose-600',
+    iconColor: 'text-[#930a41]',
   },
   warning: {
-    wrap: 'border-amber-200 bg-white text-zinc-900',
+    border: 'border-l-[#ce9c44]',
     icon: AlertTriangle,
-    iconColor: 'text-amber-600',
+    iconColor: 'text-[#b58129]',
   },
   info: {
-    wrap: 'border-zinc-200 bg-white text-zinc-900',
+    border: 'border-l-[#644d56]',
     icon: Info,
-    iconColor: 'text-zinc-600',
+    iconColor: 'text-[#644d56]',
   },
 };
 
@@ -48,22 +48,22 @@ export function ToastContainer() {
             key={toast.id}
             role={toast.type === 'error' ? 'alert' : 'status'}
             className={cn(
-              'pointer-events-auto flex items-start gap-2.5 rounded-xl border px-3.5 py-3 shadow-md',
-              cfg.wrap,
+              'pointer-events-auto flex items-start gap-2.5 rounded-[3px] border border-[#e5e5e5] border-l-[3px] bg-white px-3.5 py-3 shadow-lg',
+              cfg.border,
             )}
           >
             <Icon className={cn('mt-0.5 h-4 w-4 shrink-0', cfg.iconColor)} aria-hidden="true" />
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-medium leading-snug text-zinc-900">{toast.title}</p>
+              <p className="text-xs font-medium leading-snug text-[#222222]">{toast.title}</p>
               {toast.description && (
-                <p className="mt-0.5 text-xs leading-snug text-zinc-500">{toast.description}</p>
+                <p className="mt-0.5 text-xs leading-snug text-[#666666]">{toast.description}</p>
               )}
             </div>
             <button
               type="button"
               onClick={() => dismissToast(toast.id)}
               aria-label="关闭提示"
-              className="rounded p-0.5 text-zinc-400 transition-colors hover:text-zinc-700"
+              className="rounded p-0.5 text-zinc-400 transition-colors hover:text-[#930a41]"
             >
               <X className="h-3.5 w-3.5" />
             </button>

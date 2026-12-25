@@ -93,7 +93,7 @@ export function RoomDetailPage() {
         </div>
       </div>
 
-      <Card className="p-6">
+      <Card className="border-t-2 border-t-[#930a41] p-6">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-start">
           <div>
             <div className="flex flex-wrap items-center gap-2">

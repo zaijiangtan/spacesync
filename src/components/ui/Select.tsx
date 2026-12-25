@@ -1,31 +1,119 @@
-import type { SelectHTMLAttributes } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Check, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
-interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
+export interface SelectOption {
+  value: string;
+  label: string;
+}
+
+interface SelectProps {
+  id?: string;
+  'aria-label'?: string;
+  value: string;
+  options: SelectOption[];
+  onChange: (value: string) => void;
+  placeholder?: string;
+  disabled?: boolean;
+  className?: string;
   wrapperClassName?: string;
 }
 
 /**
- * 统一下拉框组件：修复 macOS 浏览器原生 <select> 在固定高度下文字贴顶的问题，
- * 并保持跨平台垂直居中与统一箭头视觉。
+ * 纯自定义下拉选择组件（无原生 <select>），彻底解决 macOS/WebKit 下文字贴顶与双箭头问题。
+ * 支持点击外部关闭、Escape 关闭与 aria-listbox 无障碍语义。
  */
-export function Select({ className, wrapperClassName, children, ...rest }: SelectProps) {
+export function Select({
+  id,
+  'aria-label': ariaLabel,
+  value,
+  options,
+  onChange,
+  placeholder = '请选择',
+  disabled = false,
+  className,
+  wrapperClassName,
+}: SelectProps) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  const selected = options.find((opt) => opt.value === value);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleOutside = (event: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const handleEsc = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [open]);
+
   return (
-    <div className={cn('relative inline-flex items-center', wrapperClassName)}>
-      <select
+    <div ref={rootRef} className={cn('relative inline-block text-left', wrapperClassName)}>
+      <button
+        id={id}
+        type="button"
+        disabled={disabled}
+        aria-label={ariaLabel}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((prev) => !prev)}
         className={cn(
-          'h-9 w-full appearance-none rounded-lg border border-zinc-200 bg-white pr-8 pl-3 py-0 text-sm leading-normal text-zinc-900 transition-colors hover:border-zinc-300 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 disabled:cursor-not-allowed disabled:bg-zinc-100 disabled:text-zinc-400',
+          'flex h-9 w-full items-center justify-between gap-2 rounded-[3px] border border-[#e0e0e0] bg-white px-3 text-left text-sm text-[#222222] transition-colors hover:border-[#930a41]/60 focus:border-[#930a41] focus:outline-none disabled:cursor-not-allowed disabled:bg-zinc-100 disabled:text-zinc-400',
+          open && 'border-[#930a41] ring-2 ring-[#930a41]/10',
           className,
         )}
-        {...rest}
       >
-        {children}
-      </select>
-      <ChevronDown
-        className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400"
-        aria-hidden="true"
-      />
+        <span className="truncate leading-none">{selected?.label ?? placeholder}</span>
+        <ChevronDown
+          className={cn(
+            'h-3.5 w-3.5 shrink-0 text-zinc-500 transition-transform',
+            open && 'rotate-180 text-[#930a41]',
+          )}
+          aria-hidden="true"
+        />
+      </button>
+
+      {open && (
+        <ul
+          role="listbox"
+          aria-label={ariaLabel}
+          className="absolute left-0 z-50 mt-1 max-h-60 min-w-full w-max max-w-xs overflow-y-auto rounded-[4px] border border-[#e5e5e5] bg-white py-1 shadow-[0_8px_24px_rgba(0,0,0,0.1)]"
+        >
+          {options.map((opt) => {
+            const active = opt.value === value;
+            return (
+              <li key={opt.value} role="option" aria-selected={active}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChange(opt.value);
+                    setOpen(false);
+                  }}
+                  className={cn(
+                    'flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-xs transition-colors',
+                    active
+                      ? 'bg-[#fdf2f6] font-medium text-[#930a41]'
+                      : 'text-[#333333] hover:bg-[#f6f6f5]',
+                  )}
+                >
+                  <span className="truncate">{opt.label}</span>
+                  {active && <Check className="h-3.5 w-3.5 shrink-0 text-[#930a41]" />}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }

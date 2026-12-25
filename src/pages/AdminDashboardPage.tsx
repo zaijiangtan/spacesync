@@ -59,7 +59,7 @@ export function AdminDashboardPage() {
         action={
           <Link
             to="/"
-            className="inline-flex h-9 items-center rounded-lg bg-zinc-900 px-4 text-xs font-medium text-white hover:bg-zinc-800"
+            className="inline-flex h-9 items-center rounded-[3px] bg-[#930a41] px-4 text-xs font-medium text-white hover:bg-[#a20a47]"
           >
             返回场地预约
           </Link>
@@ -84,8 +84,11 @@ export function AdminDashboardPage() {
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-zinc-900">审批管理</h1>
-          <p className="mt-1 text-sm text-zinc-500">
+          <h1 className="flex items-center gap-2.5 text-[22px] font-semibold tracking-tight text-[#111111]">
+            <span className="h-5 w-[3px] bg-[#930a41]" aria-hidden="true" />
+            审批管理
+          </h1>
+          <p className="mt-1 text-sm text-[#666666]">
             处理待审申请、释放逾期未签时段，查看场地使用率与操作记录。
           </p>
         </div>
@@ -220,10 +223,10 @@ export function AdminDashboardPage() {
                       <Badge
                         className={
                           isMaintenance
-                            ? 'bg-zinc-100 text-zinc-600 ring-zinc-200'
-                            : 'bg-emerald-50 text-emerald-800 ring-emerald-200/80'
+                            ? 'bg-[#f4f4f4] text-[#666666] ring-[#d8d8d8]'
+                            : 'bg-[#fdf2f6] text-[#930a41] ring-[#e7bfd0]'
                         }
-                        dotClass={isMaintenance ? 'bg-zinc-400' : 'bg-emerald-600'}
+                        dotClass={isMaintenance ? 'bg-[#999999]' : 'bg-[#930a41]'}
                       >
                         {isMaintenance ? '维护中' : '开放中'}
                       </Badge>

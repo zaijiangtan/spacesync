@@ -34,12 +34,33 @@ export function RoomFilterBar({
     value.minCapacity > 0 ||
     value.onlyAvailable;
 
+  const buildingOptions = [
+    { value: 'all', label: '全部楼宇' },
+    ...buildings.map((b) => ({ value: b, label: b })),
+  ];
+
+  const categoryOptions = [
+    { value: 'all', label: '全部类型' },
+    ...(Object.keys(CATEGORY_LABELS) as RoomCategory[]).map((key) => ({
+      value: key,
+      label: CATEGORY_LABELS[key],
+    })),
+  ];
+
+  const capacityOptions = [
+    { value: '0', label: '不限人数' },
+    { value: '6', label: '6 人以上' },
+    { value: '12', label: '12 人以上' },
+    { value: '24', label: '24 人以上' },
+    { value: '40', label: '40 人以上' },
+  ];
+
   return (
     <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
       <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
           <Search
-            className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400"
+            className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#888888]"
             aria-hidden="true"
           />
           <input
@@ -47,7 +68,7 @@ export function RoomFilterBar({
             value={value.keyword}
             onChange={(e) => onChange({ ...value, keyword: e.target.value })}
             placeholder="搜索场地编号、楼宇或设备"
-            className="h-9 w-full rounded-lg border border-zinc-200 bg-white pr-3 pl-8 text-xs text-zinc-900 placeholder:text-zinc-400 transition-colors hover:border-zinc-300 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10"
+            className="h-9 w-full rounded-[3px] border border-[#e0e0e0] bg-white pr-3 pl-8 text-xs text-[#222222] placeholder:text-[#999999] transition-colors hover:border-[#930a41]/60 focus:border-[#930a41] focus:outline-none focus:ring-2 focus:ring-[#930a41]/10"
           />
         </div>
 
@@ -55,57 +76,38 @@ export function RoomFilterBar({
           <Select
             aria-label="按楼宇筛选"
             value={value.building}
-            onChange={(e) => onChange({ ...value, building: e.target.value })}
+            options={buildingOptions}
+            onChange={(next) => onChange({ ...value, building: next })}
             className="text-xs"
-            wrapperClassName="w-[116px]"
-          >
-            <option value="all">全部楼宇</option>
-            {buildings.map((b) => (
-              <option key={b} value={b}>
-                {b}
-              </option>
-            ))}
-          </Select>
+            wrapperClassName="w-[118px]"
+          />
 
           <Select
             aria-label="按类型筛选"
             value={value.category}
-            onChange={(e) =>
-              onChange({ ...value, category: e.target.value as RoomCategory | 'all' })
-            }
+            options={categoryOptions}
+            onChange={(next) => onChange({ ...value, category: next as RoomCategory | 'all' })}
             className="text-xs"
-            wrapperClassName="w-[126px]"
-          >
-            <option value="all">全部类型</option>
-            {(Object.keys(CATEGORY_LABELS) as RoomCategory[]).map((key) => (
-              <option key={key} value={key}>
-                {CATEGORY_LABELS[key]}
-              </option>
-            ))}
-          </Select>
+            wrapperClassName="w-[128px]"
+          />
 
           <Select
             aria-label="按最小容量筛选"
-            value={value.minCapacity}
-            onChange={(e) => onChange({ ...value, minCapacity: Number(e.target.value) })}
+            value={String(value.minCapacity)}
+            options={capacityOptions}
+            onChange={(next) => onChange({ ...value, minCapacity: Number(next) })}
             className="text-xs"
-            wrapperClassName="w-[112px]"
-          >
-            <option value={0}>不限人数</option>
-            <option value={6}>6 人以上</option>
-            <option value={12}>12 人以上</option>
-            <option value={24}>24 人以上</option>
-            <option value={40}>40 人以上</option>
-          </Select>
+            wrapperClassName="w-[116px]"
+          />
 
           <button
             type="button"
             onClick={() => onChange({ ...value, onlyAvailable: !value.onlyAvailable })}
             className={cn(
-              'h-9 rounded-lg border px-3 text-xs font-medium transition-colors whitespace-nowrap',
+              'h-9 rounded-[3px] border px-3 text-xs font-medium transition-colors whitespace-nowrap',
               value.onlyAvailable
-                ? 'border-zinc-900 bg-zinc-900 text-white'
-                : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50',
+                ? 'border-[#930a41] bg-[#930a41] text-white'
+                : 'border-[#e0e0e0] bg-white text-[#333333] hover:border-[#930a41]/60 hover:text-[#930a41]',
             )}
           >
             仅看可约
@@ -115,7 +117,7 @@ export function RoomFilterBar({
             <button
               type="button"
               onClick={onReset}
-              className="inline-flex h-9 items-center gap-1 rounded-lg px-2 text-xs text-zinc-500 hover:bg-zinc-200/60 hover:text-zinc-900 whitespace-nowrap"
+              className="inline-flex h-9 items-center gap-1 rounded-[3px] px-2 text-xs text-[#666666] hover:bg-zinc-200/60 hover:text-[#930a41] whitespace-nowrap"
             >
               <X className="h-3.5 w-3.5" />
               重置
@@ -124,8 +126,10 @@ export function RoomFilterBar({
         </div>
       </div>
 
-      <span className="text-xs text-zinc-500 whitespace-nowrap tabular-nums">
-        共 <strong className="font-medium text-zinc-900">{totalMatched}</strong> 间场地
+      <span className="text-xs text-[#666666] whitespace-nowrap tabular-nums">
+        共{' '}
+        <strong className="font-editorial text-sm font-bold text-[#930a41]">{totalMatched}</strong>{' '}
+        间场地
       </span>
     </div>
   );

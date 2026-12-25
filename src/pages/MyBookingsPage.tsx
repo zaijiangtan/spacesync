@@ -59,10 +59,11 @@ export function MyBookingsPage() {
     <div className="space-y-5">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-zinc-900">
+          <h1 className="flex items-center gap-2.5 text-[22px] font-semibold tracking-tight text-[#111111]">
+            <span className="h-5 w-[3px] bg-[#930a41]" aria-hidden="true" />
             {currentUser.role === 'admin' ? '全部预约' : '我的预约'}
           </h1>
-          <p className="mt-1 text-sm text-zinc-500">管理已提交的预约，支持改期、签到或取消。</p>
+          <p className="mt-1 text-sm text-[#666666]">管理已提交的预约，支持改期、签到或取消。</p>
         </div>
         <Button onClick={() => setCreatingOpen(true)}>
           <Plus className="h-4 w-4" />
@@ -78,10 +79,10 @@ export function MyBookingsPage() {
             type="button"
             onClick={() => setStatusFilter(tab.key)}
             className={cn(
-              'rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors',
+              'rounded-[3px] px-2.5 py-1.5 text-xs font-medium transition-colors',
               statusFilter === tab.key
-                ? 'bg-zinc-900 text-white'
-                : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900',
+                ? 'bg-[#930a41] text-white'
+                : 'border border-[#e0e0e0] bg-white text-[#555555] hover:border-[#930a41]/60 hover:text-[#930a41]',
             )}
           >
             {tab.label}

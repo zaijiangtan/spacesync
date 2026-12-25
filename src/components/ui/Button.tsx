@@ -12,22 +12,19 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  primary:
-    'bg-zinc-900 text-white shadow-[0_1px_1px_rgba(0,0,0,0.08)] hover:bg-zinc-800 active:bg-zinc-950 disabled:bg-zinc-300',
+  primary: 'bg-[#930a41] text-white hover:bg-[#a20a47] active:bg-[#7a0836] disabled:bg-[#d8a7b9]',
   secondary:
-    'bg-white text-zinc-800 border border-zinc-200 shadow-[0_1px_1px_rgba(0,0,0,0.03)] hover:bg-zinc-50 hover:border-zinc-300 disabled:text-zinc-400',
+    'bg-white text-[#333333] border border-[#dcdcdc] hover:border-[#930a41]/60 hover:text-[#930a41] disabled:text-zinc-400 disabled:hover:border-[#dcdcdc]',
   ghost:
-    'bg-transparent text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 disabled:text-zinc-300',
-  danger:
-    'bg-rose-700 text-white shadow-[0_1px_1px_rgba(0,0,0,0.08)] hover:bg-rose-800 disabled:bg-rose-300',
-  success:
-    'bg-emerald-700 text-white shadow-[0_1px_1px_rgba(0,0,0,0.08)] hover:bg-emerald-800 disabled:bg-emerald-300',
+    'bg-transparent text-[#555555] hover:bg-zinc-100 hover:text-[#222222] disabled:text-zinc-300',
+  danger: 'bg-[#b40048] text-white hover:bg-[#921041] disabled:bg-rose-300',
+  success: 'bg-[#0a50a7] text-white hover:bg-[#084493] disabled:bg-blue-300',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'h-8 px-3 text-xs rounded-lg gap-1.5',
-  md: 'h-9 px-3.5 text-sm rounded-lg gap-1.5',
-  lg: 'h-10 px-4 text-sm rounded-lg gap-2',
+  sm: 'h-8 px-3 text-xs rounded-[3px] gap-1.5',
+  md: 'h-9 px-4 text-sm rounded-[3px] gap-1.5',
+  lg: 'h-10 px-5 text-sm rounded-[3px] gap-2',
 };
 
 export function Button({
