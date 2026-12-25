@@ -15,11 +15,9 @@ import { cn } from '@/lib/cn';
 
 const STATUS_TABS: Array<{ key: ReservationStatus | 'all'; label: string }> = [
   { key: 'all', label: '全部' },
-  { key: 'pending', label: '待审核' },
-  { key: 'approved', label: '已通过' },
+  { key: 'approved', label: '已预约' },
   { key: 'checked_in', label: '使用中' },
   { key: 'completed', label: '已结束' },
-  { key: 'rejected', label: '未通过' },
   { key: 'expired_released', label: '逾期释放' },
   { key: 'cancelled', label: '已取消' },
 ];
@@ -139,18 +137,9 @@ export function MyBookingsPage() {
                       <h2 className="text-sm font-semibold text-zinc-900">{item.title}</h2>
                     </div>
 
-                    <p className="text-xs text-zinc-600 tabular-nums">
+                    <p className="text-xs text-[#666666] tabular-nums">
                       {item.date} {item.startTime}–{item.endTime} · {room?.building ?? ''} ·{' '}
                       {item.attendees} 人{currentUser.role === 'admin' && ` · ${item.userName}`}
-                      {item.status === 'approved' && (
-                        <>
-                          {' '}
-                          · 签到码{' '}
-                          <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono font-semibold text-zinc-900">
-                            {item.checkInCode}
-                          </span>
-                        </>
-                      )}
                     </p>
 
                     {item.purpose && <p className="text-xs text-zinc-500">{item.purpose}</p>}

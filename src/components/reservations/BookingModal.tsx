@@ -358,12 +358,7 @@ export function BookingModal({
         ) : (
           <div className="flex items-center gap-2 rounded-[2px] border border-[#bcd2f0] border-l-2 border-l-[#0a50a7] bg-[#eef4fc] px-3 py-2 text-xs text-[#084493]">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-[#0a50a7]" />
-            <span>
-              当前时段可约
-              {currentRoom && !currentRoom.requiresApproval
-                ? '，提交后直接生效'
-                : '，提交后等待管理员审核'}
-            </span>
+            <span>当前时段可约，提交后立即生效</span>
           </div>
         )}
 
@@ -381,7 +376,7 @@ export function BookingModal({
             取消
           </Button>
           <Button type="submit" loading={isMutating}>
-            {editingReservation ? '保存修改' : '提交申请'}
+            {editingReservation ? '保存修改' : '确认预约'}
           </Button>
         </div>
       </form>

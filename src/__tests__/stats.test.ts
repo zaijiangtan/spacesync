@@ -18,7 +18,8 @@ const rooms: Room[] = [
     equipment: [],
     openTime: '08:00',
     closeTime: '18:00', // 600 min
-    requiresApproval: true,
+    requiresApproval: false,
+    doorCode: '1111',
     description: '',
     accentColor: '#000',
     status: 'available',

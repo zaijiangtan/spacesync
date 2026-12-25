@@ -1,15 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   ApiError,
-  mockApproveReservation,
   mockCancelReservation,
   mockCheckInReservation,
   mockCreateReservation,
   mockListReservations,
-  mockRejectReservation,
   mockRescheduleReservation,
   mockResetDemo,
-  mockRunAutoRelease,
   mockUpdateDemoClock,
   mockUpdateRoomStatus,
 } from '@/api/mockServer';
@@ -25,7 +22,7 @@ describe('mockServer atomic rules and state machine', () => {
     mockUpdateDemoClock('2026-12-26', '10:00');
   });
 
-  it('creates a reservation, blocks duplicate conflict, and allows reschedule excluding self', () => {
+  it('auto-confirms bookings immediately, blocks overlap, and allows reschedule excluding self', () => {
     const created = mockCreateReservation({
       actor: userLin,
       draft: {
@@ -38,7 +35,8 @@ describe('mockServer atomic rules and state machine', () => {
         attendees: 5,
       },
     });
-    expect(created.status).toBe('pending');
+    expect(created.status).toBe('approved');
+    expect(created.checkInCode).toBe('4821'); // matches A301 doorCode
 
     // 另一用户尝试预约重叠时段应返回 409 冲突
     expect(() =>
@@ -56,7 +54,7 @@ describe('mockServer atomic rules and state machine', () => {
       }),
     ).toThrowError(ApiError);
 
-    // 本人改期与自身原时段有交叠应成功
+    // 本人改期与自身原时段有交叠应成功且保持已预约状态
     const moved = mockRescheduleReservation({
       reservationId: created.id,
       actor: userLin,
@@ -71,36 +69,25 @@ describe('mockServer atomic rules and state machine', () => {
       },
     });
     expect(moved.startTime).toBe('12:00');
-  });
+    expect(moved.status).toBe('approved');
 
-  it('enforces admin role on approve/reject and releases slots on cancel or reject', () => {
-    const pending = mockListReservations().find((r) => r.status === 'pending')!;
-    expect(() => mockApproveReservation(pending.id, userLin)).toThrowError(/管理员/);
-    expect(() => mockRejectReservation(pending.id, '无', admin)).toThrowError(/至少 2 字/);
-
-    const approved = mockApproveReservation(pending.id, admin);
-    expect(approved.status).toBe('approved');
-
-    const cancelled = mockCancelReservation(approved.id, userLin);
+    // 取消后释放时段
+    const cancelled = mockCancelReservation(moved.id, userLin);
     expect(cancelled.status).toBe('cancelled');
   });
 
-  it('validates check-in code and auto-releases expired reservations', () => {
-    const target = mockListReservations().find((r) => r.id === 'res-1001')!; // 09:30-11:00, code 4821
-    // 10:00 处于 09:00-09:45 签到窗口之外（已超时）
-    expect(() => mockCheckInReservation(target.id, target.checkInCode, userLin)).toThrowError(
-      /截止时间/,
-    );
-
-    const released = mockRunAutoRelease();
-    expect(released.released.some((r) => r.id === 'res-1001')).toBe(true);
-
-    // 调整到 09:15 验证错码拦截与正码通过
-    mockResetDemo();
-    mockUpdateDemoClock('2026-12-26', '09:15');
+  it('validates door check-in code inside window and auto-releases when clock passes deadline', () => {
+    // res-1001 is A301 10:00–11:30 (doorCode 4821); window 09:30–10:15
     expect(() => mockCheckInReservation('res-1001', '0000', userLin)).toThrowError(/不正确/);
     const checked = mockCheckInReservation('res-1001', '4821', userLin);
     expect(checked.status).toBe('checked_in');
+
+    // 重置并推进时间到 10:20（超过 10:15），无需手动扫描即自动释放
+    mockResetDemo();
+    const clockResult = mockUpdateDemoClock('2026-12-26', '10:20');
+    expect(clockResult.releasedCount).toBe(1);
+    const after = mockListReservations().find((r) => r.id === 'res-1001')!;
+    expect(after.status).toBe('expired_released');
   });
 
   it('allows only admins to toggle room maintenance and restore availability', () => {

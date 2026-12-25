@@ -102,13 +102,9 @@ export function RoomDetailPage() {
               </span>
               <span className="text-xs text-zinc-500">{CATEGORY_LABELS[room.category]}</span>
               {room.status === 'maintenance' ? (
-                <Badge className="bg-zinc-100 text-zinc-600 ring-zinc-200">维护中</Badge>
-              ) : room.requiresApproval ? (
-                <Badge className="bg-zinc-50 text-zinc-600 ring-zinc-200">需管理员审核</Badge>
+                <Badge className="bg-[#f4f4f4] text-[#666666] ring-[#d8d8d8]">维护中</Badge>
               ) : (
-                <Badge className="bg-emerald-50 text-emerald-700 ring-emerald-200">
-                  免审核 · 提交即生效
-                </Badge>
+                <Badge className="bg-[#eef4fc] text-[#0a50a7] ring-[#bcd2f0]">即约即生效</Badge>
               )}
             </div>
             <h1 className="mt-2.5 text-xl font-semibold tracking-tight text-zinc-900">

@@ -25,6 +25,8 @@ export interface Room {
   openTime: string; // HH:mm
   closeTime: string; // HH:mm
   requiresApproval: boolean;
+  /** 教室门口屏幕显示的 4 位签到码 */
+  doorCode: string;
   description: string;
   accentColor: string;
   status: 'available' | 'maintenance';

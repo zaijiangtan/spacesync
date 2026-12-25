@@ -9,86 +9,70 @@ test.describe('SpaceSync core workflows', () => {
     await expect(page.getByText('致知楼 A301 研讨室')).toBeVisible();
   });
 
-  test('普通用户不显示审批管理入口，直接访问 /admin 被守卫拦截', async ({ page }) => {
-    await expect(page.getByRole('link', { name: '审批管理' })).toHaveCount(0);
+  test('普通用户不显示场地管理入口，直接访问 /admin 被守卫拦截', async ({ page }) => {
+    await expect(page.getByRole('link', { name: '场地管理' })).toHaveCount(0);
     await page.goto('/admin');
     await expect(page.getByRole('heading', { name: '仅管理员可访问' })).toBeVisible();
   });
 
-  test('流程 1：冲突提示与隐私 → 推荐未来时段 → 提交 → 管理员审批', async ({ page }) => {
-    await page.screenshot({ path: 'docs/screenshots/01-explore-desktop.png', fullPage: true });
+  test('流程 1：冲突检测与隐私 → 推荐未来时段 → 一键预约即生效 → 跳转已预约', async ({ page }) => {
     await page.getByRole('button', { name: '新建预约' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
 
-    // 通过纯自定义下拉组件选择 10:00–11:30
     await page.getByLabel('开始时间').click();
     await page.getByRole('option', { name: '10:00', exact: true }).click();
     await page.getByLabel('结束时间').click();
     await page.getByRole('option', { name: '11:30', exact: true }).click();
     await expect(page.getByText('当前时段暂不可约')).toBeVisible();
     await expect(page.getByText('附近可约时段')).toBeVisible();
-    // 确认不会推荐早于当前 10:00 的过期时段（如 08:00–09:30）
     await expect(page.getByRole('dialog').getByRole('button', { name: '08:00–09:30' })).toHaveCount(
       0,
     );
-    await page.screenshot({ path: 'docs/screenshots/02-booking-conflict-modal.png' });
 
     await page.getByRole('dialog').getByRole('button', { name: /–/ }).first().click();
     await expect(page.getByText('当前时段可约')).toBeVisible();
 
-    await page.getByLabel('预约主题').fill('E2E 流程验证讨论会');
-    await page.getByRole('button', { name: '提交申请' }).click();
-    await expect(page.getByText('已提交审核')).toBeVisible();
-    // 提交后自动跳转至「我的预约 - 待审核」
-    await expect(page).toHaveURL(/\/bookings\?status=pending/);
-    await expect(page.getByRole('heading', { name: 'E2E 流程验证讨论会' })).toBeVisible();
-
-    // 日程总览截图（验证普通用户隐私脱敏）
-    await page
-      .getByRole('navigation', { name: '主导航' })
-      .getByRole('link', { name: '日程总览' })
-      .click();
-    await expect(page.getByRole('heading', { name: '日程总览' })).toBeVisible();
-    await page.screenshot({ path: 'docs/screenshots/03-timeline-desktop.png', fullPage: true });
-
-    // 从右上角切换管理员账号，出现「审批管理」入口
-    await page.getByRole('button', { name: '打开账号与设置菜单' }).click();
-    await page.getByRole('button', { name: /张明远/ }).click();
-    await page.getByRole('link', { name: /审批管理/ }).click();
-    await expect(page.getByRole('heading', { name: 'E2E 流程验证讨论会' })).toBeVisible();
-    await page.getByRole('button', { name: '通过' }).first().click();
-    await expect(page.getByText('已通过审批')).toBeVisible();
-    // 验证场地维护/恢复开放开关可用
-    await page.getByRole('button', { name: '恢复开放' }).click();
-    await expect(page.getByText('A305 已恢复开放')).toBeVisible();
-    await page.waitForTimeout(350);
-    await page.screenshot({
-      path: 'docs/screenshots/05-admin-dashboard-desktop.png',
-      fullPage: true,
-    });
+    await page.getByLabel('预约主题').fill('E2E 即约即得验证会');
+    await page.getByRole('button', { name: '确认预约' }).click();
+    await expect(page.getByText('预约成功')).toBeVisible();
+    await expect(page).toHaveURL(/\/bookings\?status=approved/);
+    await expect(page.getByRole('heading', { name: 'E2E 即约即得验证会' })).toBeVisible();
   });
 
-  test('流程 2：签到错码拦截、释放逾期预约与网络异常恢复', async ({ page }) => {
+  test('流程 2：门口签到码防剧透、错码拦截、推进时间自动释放与管理端恢复开放', async ({ page }) => {
     await page
       .getByRole('navigation', { name: '主导航' })
       .getByRole('link', { name: '我的预约' })
       .click();
-    await page.getByRole('button', { name: '签到' }).first().click();
-    await expect(page.getByRole('dialog')).toBeVisible();
-    await page.getByLabel('4 位签到码').fill('0000');
-    await page.getByRole('button', { name: '确认签到' }).click();
-    await expect(page.getByRole('alert').first()).toBeVisible();
-    await page.getByRole('dialog').getByRole('button', { name: '取消' }).click();
+    // 卡片与弹窗中不剧透签到码
+    await expect(page.getByText('4821')).toHaveCount(0);
 
+    // 10:00 时 res-1001 (A301 10:00–11:30) 正处签到窗口内，输错码应拦截，输对门口码 4821 成功
+    const activeCard = page.locator('div').filter({ hasText: '可签到（截止 10:15）' }).last();
+    await page
+      .getByRole('heading', { name: 'Web 编程课程汇报彩排' })
+      .locator('xpath=ancestor::div[3]')
+      .getByRole('button', { name: '签到' })
+      .click();
+    await expect(activeCard).toBeVisible();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.getByRole('dialog')).not.toContainText('4821');
+    await page.getByLabel('4 位门口签到码').fill('0000');
+    await page.getByRole('button', { name: '确认签到' }).click();
+    await expect(page.getByRole('alert').first()).toContainText('不正确');
+    await page.getByLabel('4 位门口签到码').fill('4821');
+    await page.getByRole('button', { name: '确认签到' }).click();
+    await expect(page.getByText('签到成功')).toBeVisible();
+
+    // 管理员视角：可见各场地门口签到码、可恢复维护中场地 A305、并测试异常恢复
     await page.getByRole('button', { name: '打开账号与设置菜单' }).click();
     await page.getByRole('button', { name: /张明远/ }).click();
-    await page.getByRole('link', { name: /审批管理/ }).click();
-    await expect(page.getByRole('heading', { name: '审批管理' })).toBeVisible();
+    await page.getByRole('link', { name: '场地管理' }).click();
+    await expect(page.getByText('4821')).toBeVisible();
+    await page.getByRole('button', { name: '恢复开放' }).click();
+    await expect(page.getByText('A305 已恢复开放')).toBeVisible();
 
-    await page.getByRole('button', { name: /释放逾期预约/ }).click();
-    await expect(page.getByText('已释放 2 条逾期预约')).toBeVisible();
-
-    // 模拟网络异常（500）
+    // 模拟网络异常（500）及恢复
     await page.getByRole('button', { name: '打开账号与设置菜单' }).click();
     await page.getByRole('button', { name: '时间与异常测试' }).click();
     await page.getByRole('button', { name: '模拟网络异常（500）' }).click();
@@ -100,17 +84,15 @@ test.describe('SpaceSync core workflows', () => {
     await page.getByRole('button', { name: '关闭网络异常模拟' }).click();
     await page.getByRole('button', { name: '打开账号与设置菜单' }).click();
     await page.getByRole('button', { name: '重试' }).click();
-    await expect(page.getByRole('heading', { name: /待审核/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '场地状态与门口签到码' })).toBeVisible();
   });
 
-  test('响应式：移动端 390px 宽度下无水平溢出', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/');
-    await expect(page.getByText('致知楼 A301 研讨室')).toBeVisible();
-    const hasOverflow = await page.evaluate(
-      () => document.documentElement.scrollWidth > window.innerWidth + 1,
-    );
-    expect(hasOverflow).toBe(false);
+  test('快进时间：连点两次 +10 分钟越过截止点自动释放逾期预约', async ({ page }) => {
+    await page.getByRole('button', { name: '打开账号与设置菜单' }).click();
+    await page.getByRole('button', { name: '时间与异常测试' }).click();
+    await page.getByRole('button', { name: '+10 分钟' }).click();
+    await page.getByRole('button', { name: '+10 分钟' }).click();
+    await expect(page.getByText(/已自动释放 1 条逾期预约/)).toBeVisible();
   });
 
   test('日程总览支持拖拽多格选中时段并带入预约弹窗', async ({ page }) => {
@@ -121,10 +103,8 @@ test.describe('SpaceSync core workflows', () => {
     await expect(page.getByRole('heading', { name: '日程总览' })).toBeVisible();
 
     const row = page.locator('[data-room-row="room-d402"]');
-    const startCell = row.locator('[data-slot="11:00"]');
-    const endCell = row.locator('[data-slot="12:30"]');
-    const startBox = (await startCell.boundingBox())!;
-    const endBox = (await endCell.boundingBox())!;
+    const startBox = (await row.locator('[data-slot="11:00"]').boundingBox())!;
+    const endBox = (await row.locator('[data-slot="12:30"]').boundingBox())!;
 
     await page.mouse.move(startBox.x + startBox.width / 2, startBox.y + startBox.height / 2);
     await page.mouse.down();
@@ -136,5 +116,15 @@ test.describe('SpaceSync core workflows', () => {
     await expect(dialog).toBeVisible();
     await expect(dialog.getByLabel('开始时间')).toContainText('11:00');
     await expect(dialog.getByLabel('结束时间')).toContainText('13:00');
+  });
+
+  test('响应式：移动端 390px 宽度下无水平溢出', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await expect(page.getByText('致知楼 A301 研讨室')).toBeVisible();
+    const hasOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1,
+    );
+    expect(hasOverflow).toBe(false);
   });
 });

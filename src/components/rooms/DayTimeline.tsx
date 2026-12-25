@@ -126,10 +126,6 @@ export function DayTimeline({
             已预约
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-[1px] border border-[#d89f3a] bg-[#fcf7ec]" />
-            待审核
-          </span>
-          <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-[1px] border border-[#0a50a7]/60 bg-[#eef4fc]" />
             使用中
           </span>

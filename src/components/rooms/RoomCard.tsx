@@ -52,10 +52,8 @@ export function RoomCard({
 
         {room.status === 'maintenance' ? (
           <Badge className="bg-[#f4f4f4] text-[#666666] ring-[#d8d8d8]">维护中</Badge>
-        ) : room.requiresApproval ? (
-          <span className="text-[11px] font-medium text-[#777777]">需审核</span>
         ) : (
-          <span className="text-[11px] font-medium text-[#0a50a7]">免审核</span>
+          <span className="text-[11px] font-medium text-[#0a50a7]">可预约</span>
         )}
       </div>
 

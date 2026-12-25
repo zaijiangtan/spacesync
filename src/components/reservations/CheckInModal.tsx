@@ -32,9 +32,10 @@ export function CheckInModal({ reservation, onClose }: CheckInModalProps) {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!windowState.allowed) return;
     setError(null);
     if (!code.trim()) {
-      setError('请输入 4 位签到码');
+      setError('请输入教室门口显示的 4 位签到码');
       return;
     }
     try {
@@ -57,14 +58,14 @@ export function CheckInModal({ reservation, onClose }: CheckInModalProps) {
         <div
           className={
             windowState.allowed
-              ? 'flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-xs text-emerald-800'
-              : 'flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-800'
+              ? 'flex items-start gap-2 rounded-[2px] border border-[#bcd2f0] border-l-2 border-l-[#0a50a7] bg-[#eef4fc] p-3 text-xs text-[#084493]'
+              : 'flex items-start gap-2 rounded-[2px] border border-[#e8cfa0] border-l-2 border-l-[#ce9c44] bg-[#fcf7ec] p-3 text-xs text-[#6d4c13]'
           }
         >
           {windowState.allowed ? (
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#0a50a7]" />
           ) : (
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#b58129]" />
           )}
           <div>
             <p className="font-medium">{windowState.reason}</p>
@@ -75,34 +76,34 @@ export function CheckInModal({ reservation, onClose }: CheckInModalProps) {
         </div>
 
         <div>
-          <div className="mb-1 flex items-center justify-between">
-            <label htmlFor="checkin-code" className="text-xs font-medium text-zinc-700">
-              4 位签到码
-            </label>
-            <span className="text-[11px] text-zinc-400 tabular-nums">
-              核销码：
-              <span className="font-mono font-medium text-zinc-600">{reservation.checkInCode}</span>
-            </span>
-          </div>
+          <label htmlFor="checkin-code" className="mb-1 block text-xs font-medium text-[#333333]">
+            4 位门口签到码
+          </label>
           <div className="relative">
-            <KeyRound className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+            <KeyRound className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#888888]" />
             <input
               id="checkin-code"
               type="text"
               inputMode="numeric"
               maxLength={6}
+              disabled={!windowState.allowed}
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              placeholder="请输入 4 位数字"
-              className="h-10 w-full rounded-lg border border-zinc-200 bg-white pr-3 pl-9 font-mono text-sm tracking-widest transition-colors hover:border-zinc-300 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10"
+              placeholder={
+                windowState.allowed ? '输入教室门口屏幕上的 4 位数字' : '当前不在签到时段内'
+              }
+              className="h-10 w-full rounded-[3px] border border-[#e0e0e0] bg-white pr-3 pl-9 font-mono text-sm tracking-widest transition-colors hover:border-[#930a41]/60 focus:border-[#930a41] focus:outline-none focus:ring-2 focus:ring-[#930a41]/10 disabled:cursor-not-allowed disabled:bg-zinc-100 disabled:text-zinc-400"
             />
           </div>
+          <p className="mt-1.5 text-[11px] text-[#777777]">
+            签到码显示在对应教室门口电子屏上（管理端「场地管理」可查看各场地当前门口码）。
+          </p>
         </div>
 
         {error && (
           <div
             role="alert"
-            className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+            className="rounded-[2px] border border-[#e7bfd0] bg-[#fdf2f6] px-3 py-2 text-xs font-medium text-[#930a41]"
           >
             {error}
           </div>
@@ -112,7 +113,7 @@ export function CheckInModal({ reservation, onClose }: CheckInModalProps) {
           <Button variant="secondary" onClick={onClose}>
             取消
           </Button>
-          <Button type="submit" loading={isMutating}>
+          <Button type="submit" disabled={!windowState.allowed} loading={isMutating}>
             确认签到
           </Button>
         </div>

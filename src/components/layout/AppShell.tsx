@@ -19,7 +19,7 @@ const BASE_NAV_ITEMS = [
   { to: '/', label: '场地预约', end: true, adminOnly: false },
   { to: '/timeline', label: '日程总览', end: false, adminOnly: false },
   { to: '/bookings', label: '我的预约', end: false, adminOnly: false },
-  { to: '/admin', label: '审批管理', end: false, adminOnly: true },
+  { to: '/admin', label: '场地管理', end: false, adminOnly: true },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -39,9 +39,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const toggleFaultInjection = useSpaceStore((s) => s.toggleFaultInjection);
   const advanceDemoTime = useSpaceStore((s) => s.advanceDemoTime);
   const resetDemoData = useSpaceStore((s) => s.resetDemoData);
-  const pendingCount = useSpaceStore(
-    (s) => s.reservations.filter((r) => r.status === 'pending').length,
-  );
 
   const isAdmin = currentUser.role === 'admin';
   const navItems = BASE_NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin);
@@ -116,11 +113,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                   {({ isActive }) => (
                     <>
                       <span>{label}</span>
-                      {to === '/admin' && pendingCount > 0 && (
-                        <span className="rounded-[2px] bg-[#ce9c44] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white tabular-nums">
-                          {pendingCount}
-                        </span>
-                      )}
                       {isActive && (
                         <span className="absolute right-2 bottom-0 left-2 h-[2px] bg-[#930a41]" />
                       )}
@@ -238,14 +230,24 @@ export function AppShell({ children }: { children: ReactNode }) {
                         <p className="text-[11px] text-[#666666] tabular-nums">
                           当前时间：{demoDate} {demoTime}
                         </p>
-                        <button
-                          type="button"
-                          onClick={() => void advanceDemoTime(30)}
-                          className="flex w-full items-center gap-1.5 rounded-[3px] bg-white px-2.5 py-1.5 text-left text-[#333333] ring-1 ring-[#e0e0e0] hover:border-[#930a41] hover:text-[#930a41]"
-                        >
-                          <FastForward className="h-3.5 w-3.5" />
-                          快进 30 分钟
-                        </button>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => void advanceDemoTime(10)}
+                            className="flex items-center justify-center gap-1 rounded-[3px] bg-white px-2 py-1.5 text-[#333333] ring-1 ring-[#e0e0e0] hover:border-[#930a41] hover:text-[#930a41]"
+                          >
+                            <FastForward className="h-3 w-3" />
+                            +10 分钟
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void advanceDemoTime(30)}
+                            className="flex items-center justify-center gap-1 rounded-[3px] bg-white px-2 py-1.5 text-[#333333] ring-1 ring-[#e0e0e0] hover:border-[#930a41] hover:text-[#930a41]"
+                          >
+                            <FastForward className="h-3 w-3" />
+                            +30 分钟
+                          </button>
+                        </div>
                         <button
                           type="button"
                           onClick={() => toggleFaultInjection(!faultInjection)}
@@ -311,11 +313,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                   }
                 >
                   <span>{label}</span>
-                  {to === '/admin' && pendingCount > 0 && (
-                    <span className="rounded-[2px] bg-[#ce9c44] px-1.5 py-0.5 text-[11px] font-semibold text-white">
-                      {pendingCount}
-                    </span>
-                  )}
                 </NavLink>
               ))}
             </div>

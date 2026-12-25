@@ -167,18 +167,34 @@ export const useSpaceStore = create<SpaceState>((set, get) => ({
       nextDate = shiftDate(nextDate, -1);
     }
     const nextTime = formatMinutesToTime(total);
+    // 立即更新基准时钟，防止连续快速点击 +10 分钟时读取到旧值（竞态丢失累加）
+    set({ demoDate: nextDate, demoTime: nextTime });
     await get().setDemoClock(nextDate, nextTime);
   },
 
   setDemoClock: async (date, time) => {
     try {
-      await spaceApi.updateDemoClock(date, time);
-      set({ demoDate: date, demoTime: time });
-      get().pushToast({
-        type: 'info',
-        title: `系统时间已调整至 ${time}`,
-        description: date,
+      const result = await spaceApi.updateDemoClock(date, time);
+      const db = mockGetBootstrap();
+      set({
+        demoDate: date,
+        demoTime: time,
+        reservations: db.reservations,
+        logs: db.logs,
       });
+      if (result.releasedCount > 0) {
+        get().pushToast({
+          type: 'warning',
+          title: `时间已至 ${time}，已自动释放 ${result.releasedCount} 条逾期预约`,
+          description: '对应时段已重新开放预约',
+        });
+      } else {
+        get().pushToast({
+          type: 'info',
+          title: `系统时间已调整至 ${time}`,
+          description: date,
+        });
+      }
     } catch (err) {
       get().pushToast({
         type: 'error',
@@ -222,8 +238,8 @@ export const useSpaceStore = create<SpaceState>((set, get) => ({
       set({ reservations: db.reservations, logs: db.logs, isMutating: false });
       get().pushToast({
         type: 'success',
-        title: created.status === 'approved' ? '预约成功' : '已提交审核',
-        description: `${created.date} ${created.startTime}–${created.endTime} · 签到码 ${created.checkInCode}`,
+        title: '预约成功',
+        description: `${created.date} ${created.startTime}–${created.endTime}，请按时到场签到`,
       });
       return created;
     } catch (err) {

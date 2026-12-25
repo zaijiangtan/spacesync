@@ -50,12 +50,12 @@ export const STATUS_META: Record<
     description: '等待管理员审核确认',
   },
   approved: {
-    label: '已通过',
+    label: '已预约',
     shortLabel: '已约',
     badgeClass: 'bg-[#fdf2f6] text-[#930a41] ring-[#e7bfd0]',
     blockClass: 'bg-[#fdf2f6] border-[#930a41]/60 text-[#6e0730]',
     dotClass: 'bg-[#930a41]',
-    description: '时段已保留，请在规定时间内签到',
+    description: '时段已锁定，请在规定时间内签到',
   },
   checked_in: {
     label: '使用中',

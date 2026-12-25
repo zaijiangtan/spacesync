@@ -1,8 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Download, Lock, RefreshCw, TimerOff, X } from 'lucide-react';
-import { STATUS_META } from '@/config/rules';
-import { findExpiredUncheckedReservations } from '@/lib/conflictEngine';
+import { Download, KeyRound, Lock, RefreshCw } from 'lucide-react';
 import { exportLogsToCsv } from '@/lib/csv';
 import { calculateRoomUtilizations, calculateStatusBreakdown } from '@/lib/stats';
 import { formatShortTimestamp } from '@/lib/time';
@@ -12,7 +10,6 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState, ErrorState } from '@/components/ui/Feedback';
-import { Modal } from '@/components/ui/Modal';
 
 export function AdminDashboardPage() {
   const rooms = useSpaceStore((s) => s.rooms);
@@ -21,41 +18,24 @@ export function AdminDashboardPage() {
   const currentUser = useSpaceStore((s) => s.currentUser);
   const selectedDate = useSpaceStore((s) => s.selectedDate);
   const demoDate = useSpaceStore((s) => s.demoDate);
-  const demoTime = useSpaceStore((s) => s.demoTime);
   const isMutating = useSpaceStore((s) => s.isMutating);
   const error = useSpaceStore((s) => s.error);
   const refreshData = useSpaceStore((s) => s.refreshData);
-  const approveBooking = useSpaceStore((s) => s.approveBooking);
-  const rejectBooking = useSpaceStore((s) => s.rejectBooking);
-  const runAutoReleaseScan = useSpaceStore((s) => s.runAutoReleaseScan);
   const updateRoomStatus = useSpaceStore((s) => s.updateRoomStatus);
 
-  const [rejectTargetId, setRejectTargetId] = useState<string | null>(null);
-  const [rejectReason, setRejectReason] = useState('');
-  const [rejectError, setRejectError] = useState<string | null>(null);
-
-  const roomMap = useMemo(() => new Map(rooms.map((r) => [r.id, r])), [rooms]);
-  const pendingList = useMemo(
-    () => reservations.filter((r) => r.status === 'pending'),
-    [reservations],
-  );
-  const expiredCandidates = useMemo(
-    () => findExpiredUncheckedReservations(reservations, demoDate, demoTime),
-    [reservations, demoDate, demoTime],
-  );
   const utilizations = useMemo(
     () => calculateRoomUtilizations(rooms, reservations, selectedDate),
     [rooms, reservations, selectedDate],
   );
   const breakdown = useMemo(() => calculateStatusBreakdown(reservations), [reservations]);
 
-  // 路由守卫：普通用户无权访问审批与管理后台
+  // 路由守卫：普通用户无权访问场地管理后台
   if (currentUser.role !== 'admin') {
     return (
       <EmptyState
         icon={<Lock className="h-5 w-5" />}
         title="仅管理员可访问"
-        description="当前账号没有场地审批与统计管理权限。如需管理，请从右上角切换管理员账号。"
+        description="当前账号没有场地管理与统计查看权限。如需管理，请从右上角切换管理员账号。"
         action={
           <Link
             to="/"
@@ -68,28 +48,16 @@ export function AdminDashboardPage() {
     );
   }
 
-  const handleConfirmReject = async () => {
-    if (!rejectTargetId) return;
-    if (rejectReason.trim().length < 2) {
-      setRejectError('请填写至少 2 个字的原因');
-      return;
-    }
-    setRejectError(null);
-    await rejectBooking(rejectTargetId, rejectReason);
-    setRejectTargetId(null);
-    setRejectReason('');
-  };
-
   return (
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <h1 className="flex items-center gap-2.5 text-[22px] font-semibold tracking-tight text-[#111111]">
             <span className="h-5 w-[3px] bg-[#930a41]" aria-hidden="true" />
-            审批管理
+            场地管理
           </h1>
           <p className="mt-1 text-sm text-[#666666]">
-            处理待审申请、释放逾期未签时段，查看场地使用率与操作记录。
+            管理各场地开放状态、查看教室门口签到码、使用率统计与操作记录。
           </p>
         </div>
 
@@ -106,15 +74,6 @@ export function AdminDashboardPage() {
             <RefreshCw className="h-3.5 w-3.5" />
             刷新
           </Button>
-          <Button
-            size="sm"
-            variant={expiredCandidates.length > 0 ? 'danger' : 'primary'}
-            loading={isMutating}
-            onClick={() => void runAutoReleaseScan()}
-          >
-            <TimerOff className="h-3.5 w-3.5" />
-            释放逾期预约（{expiredCandidates.length}）
-          </Button>
         </div>
       </div>
 
@@ -122,83 +81,16 @@ export function AdminDashboardPage() {
         <ErrorState message={error} onRetry={() => void refreshData()} />
       ) : (
         <>
-          {/* Pending Queue */}
+          {/* Room Status & Door Check-In Codes */}
           <section className="space-y-3">
-            <h2 className="text-sm font-medium text-zinc-900">待审核（{pendingList.length}）</h2>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-sm font-semibold text-[#111111]">场地状态与门口签到码</h2>
+              <span className="text-xs text-[#666666]">
+                门口签到码用于现场电子屏显示；逾期未签预约会随时间自动释放
+              </span>
+            </div>
 
-            {pendingList.length === 0 ? (
-              <EmptyState
-                title="暂无待审核申请"
-                description="新的需要审核的预约提交后会出现在这里。"
-              />
-            ) : (
-              <div className="space-y-2.5">
-                {pendingList.map((item) => {
-                  const room = roomMap.get(item.roomId);
-                  return (
-                    <Card key={item.id} className="p-4">
-                      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <Badge
-                              className={STATUS_META.pending.badgeClass}
-                              dotClass={STATUS_META.pending.dotClass}
-                            >
-                              待审核
-                            </Badge>
-                            <span className="font-mono text-xs font-medium text-zinc-500">
-                              {room?.code ?? item.roomId}
-                            </span>
-                            <h3 className="text-sm font-semibold text-zinc-900">{item.title}</h3>
-                          </div>
-                          <p className="mt-1 text-xs text-zinc-600 tabular-nums">
-                            {item.date} {item.startTime}–{item.endTime} · {item.userName}（
-                            {item.userDepartment}）· {item.attendees} 人
-                          </p>
-                          {item.purpose && (
-                            <p className="mt-0.5 text-xs text-zinc-500">{item.purpose}</p>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-2 shrink-0">
-                          <Button
-                            size="sm"
-                            variant="success"
-                            disabled={isMutating}
-                            onClick={() => void approveBooking(item.id)}
-                          >
-                            <Check className="h-3.5 w-3.5" />
-                            通过
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            disabled={isMutating}
-                            onClick={() => {
-                              setRejectTargetId(item.id);
-                              setRejectReason('');
-                              setRejectError(null);
-                            }}
-                          >
-                            <X className="h-3.5 w-3.5" />
-                            驳回
-                          </Button>
-                        </div>
-                      </div>
-                    </Card>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-
-          {/* Utilization Charts */}
-          <UtilizationChart utilizations={utilizations} breakdown={breakdown} date={selectedDate} />
-
-          {/* Room Status Management */}
-          <section className="space-y-3">
-            <h2 className="text-sm font-medium text-zinc-900">场地开放状态</h2>
-            <Card className="divide-y divide-zinc-100 overflow-hidden">
+            <Card className="divide-y divide-[#efefef] overflow-hidden border-t-2 border-t-[#930a41]">
               {rooms.map((room) => {
                 const isMaintenance = room.status === 'maintenance';
                 return (
@@ -207,19 +99,30 @@ export function AdminDashboardPage() {
                     className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs"
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <span className="inline-flex h-6 w-12 shrink-0 items-center justify-center rounded bg-zinc-100 font-mono text-[11px] font-semibold text-zinc-900">
+                      <span className="font-editorial inline-flex h-6 w-12 shrink-0 items-center justify-center rounded-[2px] bg-[#fdf2f6] text-[11px] font-bold text-[#930a41]">
                         {room.code}
                       </span>
                       <div className="min-w-0">
-                        <p className="truncate font-medium text-zinc-900">{room.name}</p>
-                        <p className="text-[11px] text-zinc-500 tabular-nums">
+                        <p className="truncate font-medium text-[#111111]">{room.name}</p>
+                        <p className="text-[11px] text-[#666666] tabular-nums">
                           {room.building} {room.floor} · {room.capacity} 人 · {room.openTime}–
                           {room.closeTime}
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2.5 shrink-0">
+                    <div className="flex flex-wrap items-center gap-3 shrink-0">
+                      <span
+                        className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#e5e5e5] bg-[#fafaf9] px-2.5 py-1 text-[11px] text-[#555555]"
+                        title="教室门口显示屏上的 4 位签到码"
+                      >
+                        <KeyRound className="h-3 w-3 text-[#ce9c44]" />
+                        门口码
+                        <strong className="font-mono text-xs font-bold tracking-widest text-[#111111]">
+                          {room.doorCode}
+                        </strong>
+                      </span>
+
                       <Badge
                         className={
                           isMaintenance
@@ -230,6 +133,7 @@ export function AdminDashboardPage() {
                       >
                         {isMaintenance ? '维护中' : '开放中'}
                       </Badge>
+
                       <Button
                         size="sm"
                         variant={isMaintenance ? 'success' : 'secondary'}
@@ -250,13 +154,16 @@ export function AdminDashboardPage() {
             </Card>
           </section>
 
-          {/* Audit Log */}
+          {/* Utilization Charts */}
+          <UtilizationChart utilizations={utilizations} breakdown={breakdown} date={selectedDate} />
+
+          {/* Operation Log */}
           <section className="space-y-3">
-            <h2 className="text-sm font-medium text-zinc-900">操作记录</h2>
+            <h2 className="text-sm font-semibold text-[#111111]">操作记录</h2>
             <Card className="overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-zinc-100 text-left text-xs">
-                  <thead className="bg-zinc-50 text-zinc-500">
+                <table className="min-w-full divide-y divide-[#efefef] text-left text-xs">
+                  <thead className="bg-[#f8f8f7] text-[#666666]">
                     <tr>
                       <th className="px-4 py-2.5 font-medium">时间</th>
                       <th className="px-4 py-2.5 font-medium">操作人</th>
@@ -264,19 +171,19 @@ export function AdminDashboardPage() {
                       <th className="px-4 py-2.5 font-medium">说明</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-zinc-100 bg-white">
+                  <tbody className="divide-y divide-[#efefef] bg-white">
                     {logs.slice(0, 20).map((log) => (
-                      <tr key={log.id} className="hover:bg-zinc-50/70">
-                        <td className="px-4 py-2.5 text-zinc-500 whitespace-nowrap tabular-nums">
+                      <tr key={log.id} className="hover:bg-[#fafaf9]">
+                        <td className="px-4 py-2.5 text-[#666666] whitespace-nowrap tabular-nums">
                           {formatShortTimestamp(log.timestamp)}
                         </td>
-                        <td className="px-4 py-2.5 font-medium text-zinc-800 whitespace-nowrap">
+                        <td className="px-4 py-2.5 font-medium text-[#222222] whitespace-nowrap">
                           {log.actorName}
                         </td>
-                        <td className="px-4 py-2.5 text-zinc-600 whitespace-nowrap">
+                        <td className="px-4 py-2.5 text-[#555555] whitespace-nowrap">
                           {log.roomName}
                         </td>
-                        <td className="px-4 py-2.5 text-zinc-700">{log.summary}</td>
+                        <td className="px-4 py-2.5 text-[#333333]">{log.summary}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -286,50 +193,6 @@ export function AdminDashboardPage() {
           </section>
         </>
       )}
-
-      <Modal
-        open={rejectTargetId !== null}
-        onClose={() => setRejectTargetId(null)}
-        size="sm"
-        title="驳回申请"
-        subtitle="驳回后该时段将立即重新开放"
-      >
-        <div className="space-y-4">
-          <div>
-            <label htmlFor="reject-reason" className="mb-1 block text-xs font-medium text-zinc-700">
-              驳回原因 <span className="text-rose-600">*</span>
-            </label>
-            <textarea
-              id="reject-reason"
-              rows={3}
-              value={rejectReason}
-              onChange={(e) => {
-                setRejectReason(e.target.value);
-                setRejectError(null);
-              }}
-              placeholder="请简要说明原因，便于申请人调整"
-              className="w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10"
-            />
-            {rejectError && (
-              <p role="alert" className="mt-1 text-xs font-medium text-rose-600">
-                {rejectError}
-              </p>
-            )}
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setRejectTargetId(null)}>
-              取消
-            </Button>
-            <Button
-              variant="danger"
-              loading={isMutating}
-              onClick={() => void handleConfirmReject()}
-            >
-              确认驳回
-            </Button>
-          </div>
-        </div>
-      </Modal>
     </div>
   );
 }

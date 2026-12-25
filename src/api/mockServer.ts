@@ -61,9 +61,38 @@ function appendLog(
   return log;
 }
 
-/** 模拟服务端数据快照读取 */
+function autoReleaseExpiredInDb(db: MockDatabaseState): Reservation[] {
+  const expired = findExpiredUncheckedReservations(db.reservations, db.demoDate, db.demoTime);
+  if (expired.length === 0) return [];
+  const expiredIds = new Set(expired.map((item) => item.id));
+  const ts = nowIso(db.demoDate, db.demoTime);
+  const releasedList: Reservation[] = [];
+
+  db.reservations = db.reservations.map((item) => {
+    if (!expiredIds.has(item.id)) return item;
+    const updated: Reservation = { ...item, status: 'expired_released', updatedAt: ts };
+    releasedList.push(updated);
+    const room = db.rooms.find((r) => r.id === item.roomId);
+    appendLog(
+      db,
+      updated,
+      room,
+      'auto_release',
+      { name: '系统自动', role: 'system' },
+      `超过签到截止时间未核销，已自动释放「${updated.title}」（${updated.date} ${updated.startTime}–${updated.endTime}）`,
+    );
+    return updated;
+  });
+
+  saveDb(db);
+  return releasedList;
+}
+
+/** 模拟服务端数据快照读取（读取前自动结算逾期未签到预约） */
 export function mockGetBootstrap(): MockDatabaseState {
-  return loadDb();
+  const db = loadDb();
+  autoReleaseExpiredInDb(db);
+  return db;
 }
 
 export function mockListRooms(): Room[] {
@@ -79,7 +108,9 @@ export function mockGetRoom(roomId: string): Room {
 }
 
 export function mockListReservations(): Reservation[] {
-  return loadDb().reservations;
+  const db = loadDb();
+  autoReleaseExpiredInDb(db);
+  return db.reservations;
 }
 
 export function mockListLogs(): ReservationLog[] {
@@ -94,10 +125,13 @@ export interface CreateReservationPayload {
 /** 创建预约：在 Mock 服务端执行原子二次冲突校验 */
 export function mockCreateReservation({ draft, actor }: CreateReservationPayload): Reservation {
   const db = loadDb();
+  autoReleaseExpiredInDb(db);
   const room = db.rooms.find((r) => r.id === draft.roomId);
   const check = validateBookingDraft(draft, room, db.reservations, {
     nowDate: db.demoDate,
     nowTime: db.demoTime,
+    viewerUserId: actor.id,
+    viewerIsAdmin: actor.role === 'admin',
   });
 
   if (!check.valid || !room) {
@@ -111,7 +145,6 @@ export function mockCreateReservation({ draft, actor }: CreateReservationPayload
   }
 
   const ts = nowIso(db.demoDate, db.demoTime);
-  const autoApprove = !room.requiresApproval || actor.role === 'admin';
   const created: Reservation = {
     id: nextId('res'),
     roomId: room.id,
@@ -124,9 +157,8 @@ export function mockCreateReservation({ draft, actor }: CreateReservationPayload
     date: draft.date,
     startTime: draft.startTime,
     endTime: draft.endTime,
-    status: autoApprove ? 'approved' : 'pending',
-    checkInCode: generateCheckInCode(),
-    reviewerName: autoApprove ? (actor.role === 'admin' ? actor.name : '系统自动') : undefined,
+    status: 'approved',
+    checkInCode: room.doorCode || generateCheckInCode(),
     createdAt: ts,
     updatedAt: ts,
   };
@@ -138,9 +170,7 @@ export function mockCreateReservation({ draft, actor }: CreateReservationPayload
     room,
     'create',
     actor,
-    autoApprove
-      ? `提交并自动通过「${created.title}」（${created.date} ${created.startTime}–${created.endTime}）`
-      : `提交预约「${created.title}」（${created.date} ${created.startTime}–${created.endTime}），等待审批`,
+    `预约「${created.title}」（${created.date} ${created.startTime}–${created.endTime}）`,
   );
   saveDb(db);
   return created;
@@ -159,6 +189,7 @@ export function mockRescheduleReservation({
   actor,
 }: ReschedulePayload): Reservation {
   const db = loadDb();
+  autoReleaseExpiredInDb(db);
   const target = db.reservations.find((r) => r.id === reservationId);
   if (!target) {
     throw new ApiError({ code: 'NOT_FOUND', status: 404, message: '未找到对应预约记录' });
@@ -167,7 +198,7 @@ export function mockRescheduleReservation({
     throw new ApiError({
       code: 'INVALID_STATUS',
       status: 409,
-      message: '当前状态不可改期（仅待审批或已通过的预约支持改期）',
+      message: '当前状态不可改期（仅未签到的已预约记录支持改期）',
     });
   }
   if (actor.role !== 'admin' && target.userId !== actor.id) {
@@ -179,7 +210,12 @@ export function mockRescheduleReservation({
     { ...draft, excludeReservationId: reservationId },
     room,
     db.reservations,
-    { nowDate: db.demoDate, nowTime: db.demoTime },
+    {
+      nowDate: db.demoDate,
+      nowTime: db.demoTime,
+      viewerUserId: actor.id,
+      viewerIsAdmin: actor.role === 'admin',
+    },
   );
   if (!check.valid || !room) {
     const first = check.issues[0];
@@ -201,8 +237,8 @@ export function mockRescheduleReservation({
     date: draft.date,
     startTime: draft.startTime,
     endTime: draft.endTime,
-    // 需要审批的场地改期后回到 pending（管理员操作保持 approved）
-    status: room.requiresApproval && actor.role !== 'admin' ? 'pending' : 'approved',
+    status: 'approved',
+    checkInCode: room.doorCode || target.checkInCode,
     updatedAt: nowIso(db.demoDate, db.demoTime),
   };
 
@@ -370,15 +406,16 @@ export function mockCheckInReservation(
       message: windowState.reason,
     });
   }
-  if (code.trim() !== target.checkInCode) {
+  const room = db.rooms.find((r) => r.id === target.roomId);
+  const expectedCode = room?.doorCode ?? target.checkInCode;
+  if (code.trim() !== expectedCode) {
     throw new ApiError({
       code: 'INVALID_CHECK_IN_CODE',
       status: 400,
-      message: '签到码不正确，请核对预约详情上的 4 位核销码',
+      message: '签到码不正确，请核对教室门口显示屏上的 4 位数字',
     });
   }
 
-  const room = db.rooms.find((r) => r.id === target.roomId);
   const ts = nowIso(db.demoDate, db.demoTime);
   const updated: Reservation = {
     ...target,
@@ -387,14 +424,7 @@ export function mockCheckInReservation(
     updatedAt: ts,
   };
   db.reservations = db.reservations.map((r) => (r.id === reservationId ? updated : r));
-  appendLog(
-    db,
-    updated,
-    room,
-    'check_in',
-    actor,
-    `核销签到成功（签到码 ${target.checkInCode}），状态变更为「使用中」`,
-  );
+  appendLog(db, updated, room, 'check_in', actor, `核销签到成功，状态更新为「使用中」`);
   saveDb(db);
   return updated;
 }
@@ -424,34 +454,10 @@ export function mockCompleteReservation(reservationId: string, actor: User): Res
   return updated;
 }
 
-/** 扫描并自动释放所有超过签到宽限期仍未核销的预约 */
+/** 扫描并自动释放所有超过签到截止时间仍未核销的预约 */
 export function mockRunAutoRelease(): { released: Reservation[]; count: number } {
   const db = loadDb();
-  const expired = findExpiredUncheckedReservations(db.reservations, db.demoDate, db.demoTime);
-  if (expired.length === 0) {
-    return { released: [], count: 0 };
-  }
-  const expiredIds = new Set(expired.map((item) => item.id));
-  const ts = nowIso(db.demoDate, db.demoTime);
-  const releasedList: Reservation[] = [];
-
-  db.reservations = db.reservations.map((item) => {
-    if (!expiredIds.has(item.id)) return item;
-    const updated: Reservation = { ...item, status: 'expired_released', updatedAt: ts };
-    releasedList.push(updated);
-    const room = db.rooms.find((r) => r.id === item.roomId);
-    appendLog(
-      db,
-      updated,
-      room,
-      'auto_release',
-      { name: '系统巡检', role: 'system' },
-      `超过开始后 15 分钟未签到，自动释放「${updated.title}」（${updated.date} ${updated.startTime}–${updated.endTime}）`,
-    );
-    return updated;
-  });
-
-  saveDb(db);
+  const releasedList = autoReleaseExpiredInDb(db);
   return { released: releasedList, count: releasedList.length };
 }
 
@@ -493,12 +499,14 @@ export function mockUpdateDemoClock(
 ): {
   demoDate: string;
   demoTime: string;
+  releasedCount: number;
 } {
   const db = loadDb();
   db.demoDate = demoDate;
   db.demoTime = demoTime;
-  saveDb(db);
-  return { demoDate, demoTime };
+  const released = autoReleaseExpiredInDb(db);
+  if (released.length === 0) saveDb(db);
+  return { demoDate, demoTime, releasedCount: released.length };
 }
 
 export function mockResetDemo(): MockDatabaseState {

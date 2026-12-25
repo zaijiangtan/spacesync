@@ -139,17 +139,15 @@ export function ExplorePage() {
         </div>
         <div className="px-5 py-3.5">
           <p className="text-[11px] text-[#666666]">
-            {currentUser.role === 'admin' ? '待审核申请' : '我的进行中预约'}
+            {currentUser.role === 'admin' ? '累计自动释放' : '我的进行中预约'}
           </p>
           <p className="font-editorial mt-1 text-2xl font-bold text-[#ce9c44] tabular-nums">
             {currentUser.role === 'admin'
-              ? metrics.pendingCount
+              ? metrics.totalReleased
               : reservations.filter(
                   (r) =>
                     r.userId === currentUser.id &&
-                    (r.status === 'pending' ||
-                      r.status === 'approved' ||
-                      r.status === 'checked_in'),
+                    (r.status === 'approved' || r.status === 'checked_in'),
                 ).length}
           </p>
         </div>
