@@ -70,4 +70,4 @@ npm run test:e2e     # 运行 Playwright 端到端脚本测试
 
 ## 部署说明
 
-项目通过 `.github/workflows/deploy.yml` 自动构建并发布至 GitHub Pages。构建后自动将 `dist/index.html` 预复制到 `dist/timeline/index.html`、`dist/bookings/index.html`、`dist/admin/index.html`，确保所有子路由直达与刷新均直接返回 HTTP 200。
+项目通过 `.github/workflows/deploy.yml` 自动构建并发布至 GitHub Pages。构建后自动将 `dist/index.html` 预复制为 `dist/{timeline,bookings,admin}.html` 及 `dist/rooms/*.html`，确保子路由无 `301`/`404` 重定向直达并返回 HTTP 200。

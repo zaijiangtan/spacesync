@@ -30,11 +30,14 @@ jobs:
       - run: npm run build
         env:
           VITE_BASE_PATH: /spacesync/
-      - name: Pre-copy SPA entry for sub-routes (avoid 404 redirect latency)
+      - name: Pre-copy SPA entry for sub-routes (avoid 301/404 redirect latency)
         run: |
           for route in timeline bookings admin; do
-            mkdir -p "dist/$route"
-            cp dist/index.html "dist/$route/index.html"
+            cp dist/index.html "dist/$route.html"
+          done
+          mkdir -p dist/rooms
+          for room in room-a301 room-b204 room-c108 room-d402 room-e105 room-a305; do
+            cp dist/index.html "dist/rooms/$room.html"
           done
       - uses: actions/upload-pages-artifact@v3
         with:
