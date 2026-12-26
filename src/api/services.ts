@@ -1,6 +1,5 @@
 import { executeRequest, type RequestOptions } from '@/api/client';
 import {
-  mockApproveReservation,
   mockCancelReservation,
   mockCheckInReservation,
   mockCompleteReservation,
@@ -10,10 +9,8 @@ import {
   mockListLogs,
   mockListReservations,
   mockListRooms,
-  mockRejectReservation,
   mockRescheduleReservation,
   mockResetDemo,
-  mockRunAutoRelease,
   mockUpdateDemoClock,
   mockUpdateRoomStatus,
 } from '@/api/mockServer';
@@ -35,14 +32,6 @@ export const spaceApi = {
     actor: User,
     options?: RequestOptions,
   ) => executeRequest(() => mockRescheduleReservation({ reservationId, draft, actor }), options),
-  approveReservation: (reservationId: string, actor: User, options?: RequestOptions) =>
-    executeRequest(() => mockApproveReservation(reservationId, actor), options),
-  rejectReservation: (
-    reservationId: string,
-    reason: string,
-    actor: User,
-    options?: RequestOptions,
-  ) => executeRequest(() => mockRejectReservation(reservationId, reason, actor), options),
   cancelReservation: (reservationId: string, actor: User, options?: RequestOptions) =>
     executeRequest(() => mockCancelReservation(reservationId, actor), options),
   checkInReservation: (
@@ -53,7 +42,6 @@ export const spaceApi = {
   ) => executeRequest(() => mockCheckInReservation(reservationId, code, actor), options),
   completeReservation: (reservationId: string, actor: User, options?: RequestOptions) =>
     executeRequest(() => mockCompleteReservation(reservationId, actor), options),
-  runAutoRelease: (options?: RequestOptions) => executeRequest(() => mockRunAutoRelease(), options),
   updateRoomStatus: (
     roomId: string,
     status: Room['status'],

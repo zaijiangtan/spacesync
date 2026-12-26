@@ -83,6 +83,10 @@ describe('mockServer atomic rules and state machine', () => {
   it('validates per-booking unique check-in code inside window and auto-releases when overdue', () => {
     // res-1001 is A301 10:00–11:30 with bound code 4821; window 09:30–10:15
     const target = mockListReservations().find((r) => r.id === 'res-1001')!;
+    // 非本人且非管理员不可核销他人预约
+    expect(() => mockCheckInReservation('res-1001', target.checkInCode, userChen)).toThrowError(
+      /仅申请人本人或管理员/,
+    );
     const wrongCode = target.checkInCode === '0000' ? '9999' : '0000';
     expect(() => mockCheckInReservation('res-1001', wrongCode, userLin)).toThrowError(/不正确/);
     const checked = mockCheckInReservation('res-1001', target.checkInCode, userLin);

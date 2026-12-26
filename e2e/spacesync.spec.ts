@@ -67,10 +67,10 @@ test.describe('SpaceSync core workflows', () => {
     await expect(activeCard).toBeVisible();
     await expect(page.getByRole('dialog')).toBeVisible();
     await expect(page.getByRole('dialog')).not.toContainText('4821');
-    await page.getByLabel('4 位门口签到码').fill('0000');
+    await page.getByLabel('4 位专属签到码').fill('0000');
     await page.getByRole('button', { name: '确认签到' }).click();
     await expect(page.getByRole('alert').first()).toContainText('不正确');
-    await page.getByLabel('4 位门口签到码').fill('4821');
+    await page.getByLabel('4 位专属签到码').fill('4821');
     await page.getByRole('button', { name: '确认签到' }).click();
     await expect(page.getByText('签到成功')).toBeVisible();
 

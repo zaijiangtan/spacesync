@@ -35,7 +35,7 @@ export function CheckInModal({ reservation, onClose }: CheckInModalProps) {
     if (!windowState.allowed) return;
     setError(null);
     if (!code.trim()) {
-      setError('请输入教室门口显示的 4 位签到码');
+      setError('请输入该笔预约对应的 4 位签到码');
       return;
     }
     try {
@@ -77,7 +77,7 @@ export function CheckInModal({ reservation, onClose }: CheckInModalProps) {
 
         <div>
           <label htmlFor="checkin-code" className="mb-1 block text-xs font-medium text-[#333333]">
-            4 位门口签到码
+            4 位专属签到码
           </label>
           <div className="relative">
             <KeyRound className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#888888]" />
@@ -85,12 +85,12 @@ export function CheckInModal({ reservation, onClose }: CheckInModalProps) {
               id="checkin-code"
               type="text"
               inputMode="numeric"
-              maxLength={6}
+              maxLength={4}
               disabled={!windowState.allowed}
               value={code}
-              onChange={(e) => setCode(e.target.value)}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
               placeholder={
-                windowState.allowed ? '输入教室门口屏幕上的 4 位数字' : '当前不在签到时段内'
+                windowState.allowed ? '输入本次预约的 4 位数字签到码' : '当前不在签到时段内'
               }
               className="h-10 w-full rounded-[3px] border border-[#e0e0e0] bg-white pr-3 pl-9 font-mono text-sm tracking-widest transition-colors hover:border-[#930a41]/60 focus:border-[#930a41] focus:outline-none focus:ring-2 focus:ring-[#930a41]/10 disabled:cursor-not-allowed disabled:bg-zinc-100 disabled:text-zinc-400"
             />

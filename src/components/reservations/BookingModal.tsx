@@ -3,7 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { BUSINESS_RULES } from '@/config/rules';
 import { validateBookingDraft } from '@/lib/conflictEngine';
-import { generateTimeOptions, shiftDate } from '@/lib/time';
+import {
+  formatMinutesToTime,
+  generateTimeOptions,
+  parseTimeToMinutes,
+  shiftDate,
+} from '@/lib/time';
 import { useSpaceStore } from '@/store/useSpaceStore';
 import type { Reservation, Room } from '@/types/domain';
 import { Modal } from '@/components/ui/Modal';
@@ -21,14 +26,32 @@ interface BookingModalProps {
   defaultEndTime?: string;
 }
 
+function computeSmartDefaultSlot(
+  room: Room | undefined,
+  date: string,
+  nowDate: string,
+  nowTime: string,
+): { start: string; end: string } {
+  const open = parseTimeToMinutes(room?.openTime ?? '08:00') ?? 480;
+  const close = parseTimeToMinutes(room?.closeTime ?? '22:00') ?? 1320;
+  const nowMin = parseTimeToMinutes(nowTime) ?? 600;
+  const baseStart = date === nowDate ? Math.ceil(nowMin / 30) * 30 : Math.max(open, 11 * 60);
+  const clampedStart = Math.max(open, Math.min(close - 30, baseStart));
+  const clampedEnd = Math.min(close, clampedStart + 90);
+  return {
+    start: formatMinutesToTime(clampedStart),
+    end: formatMinutesToTime(Math.max(clampedStart + 30, clampedEnd)),
+  };
+}
+
 export function BookingModal({
   open,
   onClose,
   editingReservation,
   defaultRoomId,
   defaultDate,
-  defaultStartTime = '11:00',
-  defaultEndTime = '12:30',
+  defaultStartTime,
+  defaultEndTime,
 }: BookingModalProps) {
   const navigate = useNavigate();
   const rooms = useSpaceStore((s) => s.rooms);
@@ -43,8 +66,8 @@ export function BookingModal({
 
   const [roomId, setRoomId] = useState(defaultRoomId ?? rooms[0]?.id ?? '');
   const [date, setDate] = useState(defaultDate ?? selectedDate);
-  const [startTime, setStartTime] = useState(defaultStartTime);
-  const [endTime, setEndTime] = useState(defaultEndTime);
+  const [startTime, setStartTime] = useState(defaultStartTime ?? '11:00');
+  const [endTime, setEndTime] = useState(defaultEndTime ?? '12:30');
   const [title, setTitle] = useState('');
   const [purpose, setPurpose] = useState('');
   const [attendees, setAttendees] = useState(4);
@@ -68,10 +91,12 @@ export function BookingModal({
         rooms.find((r) => r.id === defaultRoomId) ??
         rooms.find((r) => r.status === 'available') ??
         rooms[0];
+      const targetDate = defaultDate ?? selectedDate;
+      const smartSlot = computeSmartDefaultSlot(fallbackRoom, targetDate, demoDate, demoTime);
       setRoomId(fallbackRoom?.id ?? '');
-      setDate(defaultDate ?? selectedDate);
-      setStartTime(defaultStartTime);
-      setEndTime(defaultEndTime);
+      setDate(targetDate);
+      setStartTime(defaultStartTime ?? smartSlot.start);
+      setEndTime(defaultEndTime ?? smartSlot.end);
       setTitle('');
       setPurpose('');
       setAttendees(Math.min(6, fallbackRoom?.capacity ?? 6));
@@ -84,6 +109,8 @@ export function BookingModal({
     defaultStartTime,
     defaultEndTime,
     selectedDate,
+    demoDate,
+    demoTime,
     rooms,
   ]);
 
@@ -211,7 +238,19 @@ export function BookingModal({
               aria-label="场地"
               value={roomId}
               options={roomOptions}
-              onChange={setRoomId}
+              onChange={(nextRoomId) => {
+                setRoomId(nextRoomId);
+                const nextRoom = rooms.find((r) => r.id === nextRoomId);
+                if (!nextRoom) return;
+                const openMin = parseTimeToMinutes(nextRoom.openTime) ?? 480;
+                const closeMin = parseTimeToMinutes(nextRoom.closeTime) ?? 1320;
+                const curStart = parseTimeToMinutes(startTime) ?? openMin;
+                const curEnd = parseTimeToMinutes(endTime) ?? closeMin;
+                const clampedStart = Math.max(openMin, Math.min(closeMin - 30, curStart));
+                const clampedEnd = Math.max(clampedStart + 30, Math.min(closeMin, curEnd));
+                setStartTime(formatMinutesToTime(clampedStart));
+                setEndTime(formatMinutesToTime(clampedEnd));
+              }}
               wrapperClassName="w-full"
             />
           </div>

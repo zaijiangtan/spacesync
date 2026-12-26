@@ -18,15 +18,10 @@ export const BUSINESS_RULES = {
 } as const;
 
 /** 参与时间冲突检测的占位状态 */
-export const BLOCKING_STATUSES: readonly ReservationStatus[] = [
-  'pending',
-  'approved',
-  'checked_in',
-];
+export const BLOCKING_STATUSES: readonly ReservationStatus[] = ['approved', 'checked_in'];
 
 /** 不可再变更的终态 */
 export const TERMINAL_STATUSES: readonly ReservationStatus[] = [
-  'rejected',
   'cancelled',
   'expired_released',
   'completed',
@@ -43,14 +38,6 @@ export const STATUS_META: Record<
     description: string;
   }
 > = {
-  pending: {
-    label: '待审核',
-    shortLabel: '待审',
-    badgeClass: 'bg-[#fcf7ec] text-[#8f6419] ring-[#e8cfa0]',
-    blockClass: 'bg-[#fcf7ec] border-[#d89f3a] text-[#6d4c13]',
-    dotClass: 'bg-[#ce9c44]',
-    description: '等待管理员审核确认',
-  },
   approved: {
     label: '已预约',
     shortLabel: '已约',
@@ -74,14 +61,6 @@ export const STATUS_META: Record<
     blockClass: 'bg-[#f4f4f4] border-[#cfcfcf] text-[#555555]',
     dotClass: 'bg-[#777777]',
     description: '预约已正常结束',
-  },
-  rejected: {
-    label: '未通过',
-    shortLabel: '驳回',
-    badgeClass: 'bg-[#f9eff2] text-[#7a1e3c] ring-[#e1c4ce]',
-    blockClass: 'bg-[#f9eff2] border-[#c492a2] text-[#6b1a34]',
-    dotClass: 'bg-[#a20a47]',
-    description: '审核未通过，该时段已重新开放',
   },
   cancelled: {
     label: '已取消',

@@ -1,29 +1,32 @@
-# SpaceSync · 校园场地冲突检测预约系统
+# SpaceSync · 校园场地预约
 
-> Web 编程期末大作业（题目Ⅰ · 完整型）— React + TypeScript + Vite + Tailwind CSS + Zustand + Mock API
+> Web 编程期末大作业（题目Ⅰ · 完整型）— React 19 + TypeScript + Vite + Tailwind CSS + Zustand + Mock API
+
+- **在线访问地址**：https://zaijiangtan.github.io/spacesync/
+- **代码仓库**：https://github.com/zaijiangtan/spacesync
 
 ## 核心功能
 
-- **场地广场（`/`）**：按楼宇、类型、容量、关键词与可约状态筛选，实时显示饱和度与占用条。
-- **场地详情与日视图时间轴（`/rooms/:id`）**：展示场地参数、开放时段与交互式半小时时间槽。
-- **多场地横向对比时间轴（`/timeline`）**：同屏查看 6 间场地全天占用，支持点击空白槽快捷预约。
-- **我的预约（`/bookings`）**：覆盖 7 种状态筛选、改期（自动排除自身冲突）、签到码核销与取消释放。
-- **审批与运营看板（`/admin`）**：管理员审批/驳回（必填原因）、超时未签到一键扫描自动释放、Recharts 使用率与状态分布图、操作审计日志导出 CSV。
-- **演示工具栏（右上角头像入口）**：支持切换 Mock 身份（林知夏 / 陈宇航 / 张明远）、快进演示时钟（+30 分）、模拟接口 500 故障注入、一键重置数据。
+- **场地预约（`/`）**：按楼宇、类型、容量、关键词与“仅看可约”筛选；卡片展示建筑平面线稿头图、当日占用条与饱和度，支持在 3 天滚动窗口内快速发起预约。
+- **场地详情与单日时间轴（`/rooms/:id`）**：展示场地参数、开放时段、当日预约记录（含隐私脱敏）与可拖拽选时的半小时时间槽。
+- **日程总览（`/timeline`）**：同屏横向对比 6 间场地全天占用，支持鼠标/触控拖拽连续多个空白格一键带入预约弹窗，并标示当前时间竖线。
+- **我的预约（`/bookings`）**：覆盖 5 种预约状态筛选（全部 / 已预约 / 使用中 / 已结束 / 逾期释放 / 已取消），支持改期（排除自身冲突并换发新签到码）、专属签到码核销、结束使用与取消释放。预约创建或改期成功后自动跳转至 `/bookings?status=approved`。
+- **场地管理（`/admin`，仅管理员可见）**：内置路由守卫拦截普通用户；支持场地维护/恢复开放切换、查看每笔待签预约的独立 4 位签到码、Recharts 当日使用率柱状图与状态分布环形图、以及操作日志导出 CSV。
+- **账号切换与测试工具（右上角头像菜单）**：支持切换体验身份（林知夏 / 陈宇航 / 张明远），展开「时间与异常测试」后可快进时钟（`+10 分钟` / `+30 分钟`）、开启 500 故障注入与重置初始数据。
 
 ## 核心业务规则
 
-- 开放时段按场地独立配置（默认 `08:00–22:00`），30 分钟粒度对齐，单次 30–240 分钟。
-- 采用左闭右开区间 `[start, end)` 检测冲突，`10:00–11:00` 与 `11:00–12:00` 紧邻不冲突。
-- 仅占位状态（`pending` / `approved` / `checked_in`）参与冲突判定；`rejected` / `cancelled` / `expired_released` / `completed` 不占位。
-- 改期校验通过 `excludeReservationId` 排除自身，并在 Mock 服务端执行原子二次复核。
-- 签到窗口为开始前 30 分钟至开始后 15 分钟；超过宽限期可通过系统巡检自动释放。
+- **即约即生效（5 状态生命周期）**：`approved`（已预约）→ `checked_in`（使用中）→ `completed`（已结束），或流转至 `cancelled`（已取消）/ `expired_released`（逾期释放）。
+- **冲突检测口径**：按场地 × 单日 × 左闭右开区间 `[start, end)` 检测冲突，仅占位状态（`approved` / `checked_in`）参与冲突判定；紧邻边界（如 `10:00–11:00` 与 `11:00–12:00`）不冲突；冲突时自动推荐距期望时间最近的**未来**可用时段。
+- **预约时间约束**：仅开放含今天在内的连续 **3 天**（今天 / 明天 / 后天）；按 30 分钟粒度对齐，单次时长 30–240 分钟，不得早于当前系统时间，不得超出场地开放时间与容纳人数。
+- **隐私保护**：非管理员用户在列表、详情、时间轴及冲突提示中仅可查看自己预约的主题与申请人信息，他人占用统一脱敏为“已被占用 / 使用中”。
+- **专属签到码与逾期自动释放**：每笔预约创建时生成同场地同日不重复的 4 位数字签到码（改期后作废旧码并重新生成）；用户侧界面不直接回显签到码，仅管理员可在「场地管理」核验。签到窗口为开始前 30 分钟至开始后 15 分钟；读取数据、创建/改期/签到及推进时钟时均会自动结算并释放逾期未签到预约。
 
 ## 本地运行与工程命令
 
 ```bash
 npm install          # 安装依赖
-npm run dev          # 启动开发服务器
+npm run dev          # 启动本地开发服务器
 npm run typecheck    # TypeScript 类型检查
 npm run lint         # ESLint 静态检查
 npm run format:check # Prettier 格式检查
@@ -32,14 +35,38 @@ npm test             # 运行 Vitest 单元测试
 npm run test:e2e     # 运行 Playwright 端到端脚本测试
 ```
 
+## Mock API 接口说明
+
+统一请求封装位于 `src/api/client.ts`（支持超时控制、AbortSignal、故障注入与错误标准化），数据持久化至 `localStorage`（`spacesync.db.v4`）。后续对接真实后端时仅需替换 `src/api/services.ts` 中的适配器实现。
+
+| 方法（`spaceApi.*`）                      | 语义                                      | 入参                                                      | 返回值 / 主要错误码                                                                                           |
+| :---------------------------------------- | :---------------------------------------- | :-------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------ |
+| `bootstrap()`                             | 获取全量快照并结算逾期预约                | `RequestOptions?`                                         | `{ version, rooms, reservations, logs, demoDate, demoTime }`                                                  |
+| `listRooms()`                             | 查询全部场地                              | `RequestOptions?`                                         | `Room[]`                                                                                                      |
+| `getRoom(roomId)`                         | 查询单间场地详情                          | `roomId: string`                                          | `Room` / `404 ROOM_NOT_FOUND`                                                                                 |
+| `listReservations()`                      | 查询全部预约并自动结算逾期                | `RequestOptions?`                                         | `Reservation[]`                                                                                               |
+| `listLogs()`                              | 查询操作审计日志（最多 100 条）           | `RequestOptions?`                                         | `ReservationLog[]`                                                                                            |
+| `createReservation(draft, actor)`         | 原子校验并创建即时预约（生成专属签到码）  | `BookingDraft, User`                                      | `Reservation` / `400 VALIDATION_FAILED`, `409 TIME_CONFLICT`                                                  |
+| `rescheduleReservation(id, draft, actor)` | 排除自身后校验改期并重新签发签到码        | `string, Omit<BookingDraft,'excludeReservationId'>, User` | `Reservation` / `403 FORBIDDEN`, `404 NOT_FOUND`, `409 INVALID_STATUS/TIME_CONFLICT`                          |
+| `cancelReservation(id, actor)`            | 取消预约并释放时间槽                      | `string, User`                                            | `Reservation` / `403 FORBIDDEN`, `409 INVALID_STATUS`                                                         |
+| `checkInReservation(id, code, actor)`     | 校验本人权限、签到窗口与专属 4 位码后核销 | `string, string, User`                                    | `Reservation` / `400 INVALID_CHECK_IN_CODE`, `403 FORBIDDEN`, `409 ALREADY_CHECKED_IN/CHECK_IN_WINDOW_CLOSED` |
+| `completeReservation(id, actor)`          | 结束“使用中”预约并归档                    | `string, User`                                            | `Reservation` / `403 FORBIDDEN`, `409 INVALID_STATUS`                                                         |
+| `updateRoomStatus(roomId, status, actor)` | 切换场地开放 / 维护状态（仅管理员）       | `string, 'available'\|'maintenance', User`                | `Room` / `403 FORBIDDEN`, `404 ROOM_NOT_FOUND`                                                                |
+| `updateDemoClock(date, time)`             | 调整系统基准时钟并自动释放逾期预约        | `string, string`                                          | `{ demoDate, demoTime, releasedCount }`                                                                       |
+| `resetDemo()`                             | 重置演示数据库为初始种子数据              | `RequestOptions?`                                         | `MockDatabaseState`                                                                                           |
+
 ## 目录结构
 
-- `src/types/domain.ts`：核心领域模型定义
-- `src/config/rules.ts`：业务规则常量、状态元信息、Mock 角色
+- `src/types/domain.ts`：核心领域模型与错误/校验结果类型定义
+- `src/config/rules.ts`：业务规则常量、5 状态元信息与体验账号配置
 - `src/lib/`：时间工具、冲突检测引擎（`conflictEngine.ts`）、统计口径（`stats.ts`）、CSV 导出
 - `src/api/`：统一请求层（`client.ts`）、持久化数据库（`mockDb.ts`）、原子 Mock 服务端（`mockServer.ts`）、接口门面（`services.ts`）
-- `src/store/useSpaceStore.ts`：Zustand 全局状态与异步 action
-- `src/components/`：设计系统 UI 组件、布局骨架、场地/预约/看板业务组件
-- `src/pages/`：5 个业务页面
+- `src/store/useSpaceStore.ts`：Zustand 全局状态、异步 action 与乐观更新回滚
+- `src/components/`：定制 UI 原语（含纯自定义 `Select` listbox）、布局骨架、建筑线稿头图、拖拽时间轴、预约/签到弹窗、图表组件
+- `src/pages/`：5 个业务页面（`AdminDashboardPage` 按路由懒加载）
 - `src/__tests__/`：Vitest 单元测试
-- `e2e/`：Playwright 浏览器自动化测试
+- `e2e/`：Playwright 端到端自动化测试
+
+## 部署说明
+
+项目通过 `.github/workflows/deploy.yml` 自动构建并发布至 GitHub Pages。构建后自动将 `dist/index.html` 预复制到 `dist/timeline/index.html`、`dist/bookings/index.html`、`dist/admin/index.html`，确保所有子路由直达与刷新均直接返回 HTTP 200。

@@ -25,8 +25,8 @@ export function TimelinePage() {
 
   const [slotDraft, setSlotDraft] = useState<{
     roomId: string;
-    startTime: string;
-    endTime: string;
+    startTime?: string;
+    endTime?: string;
   } | null>(null);
   const [focusedReservation, setFocusedReservation] = useState<Reservation | null>(null);
 
@@ -102,8 +102,6 @@ export function TimelinePage() {
             onClick={() =>
               setSlotDraft({
                 roomId: rooms.find((r) => r.status === 'available')?.id ?? rooms[0]?.id ?? '',
-                startTime: '11:00',
-                endTime: '12:30',
               })
             }
           >

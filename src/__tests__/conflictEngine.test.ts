@@ -21,8 +21,6 @@ const sampleRoom: Room = {
   equipment: ['投影仪'],
   openTime: '08:00',
   closeTime: '22:00',
-  requiresApproval: false,
-  doorCode: '4821',
   description: '测试用场地',
   accentColor: '#4F46E5',
   status: 'available',
@@ -95,7 +93,7 @@ describe('findConflictingReservations', () => {
     const existing = [
       makeRes({ id: 'r-approved', startTime: '10:00', endTime: '11:30', status: 'approved' }),
       makeRes({ id: 'r-cancelled', startTime: '14:00', endTime: '15:00', status: 'cancelled' }),
-      makeRes({ id: 'r-rejected', startTime: '14:00', endTime: '15:00', status: 'rejected' }),
+      makeRes({ id: 'r-completed', startTime: '14:00', endTime: '15:00', status: 'completed' }),
       makeRes({
         id: 'r-released',
         startTime: '14:00',

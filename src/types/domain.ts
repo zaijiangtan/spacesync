@@ -24,22 +24,13 @@ export interface Room {
   equipment: RoomEquipment[];
   openTime: string; // HH:mm
   closeTime: string; // HH:mm
-  requiresApproval: boolean;
-  /** 教室门口屏幕显示的 4 位签到码 */
-  doorCode: string;
   description: string;
   accentColor: string;
   status: 'available' | 'maintenance';
 }
 
 export type ReservationStatus =
-  | 'pending'
-  | 'approved'
-  | 'rejected'
-  | 'checked_in'
-  | 'completed'
-  | 'cancelled'
-  | 'expired_released';
+  'approved' | 'checked_in' | 'completed' | 'cancelled' | 'expired_released';
 
 export interface Reservation {
   id: string;
@@ -56,22 +47,12 @@ export interface Reservation {
   status: ReservationStatus;
   checkInCode: string;
   checkedInAt?: string;
-  rejectReason?: string;
-  reviewerName?: string;
   createdAt: string;
   updatedAt: string;
 }
 
 export type LogAction =
-  | 'create'
-  | 'reschedule'
-  | 'approve'
-  | 'reject'
-  | 'check_in'
-  | 'complete'
-  | 'cancel'
-  | 'auto_release'
-  | 'room_status';
+  'create' | 'reschedule' | 'check_in' | 'complete' | 'cancel' | 'auto_release' | 'room_status';
 
 export interface ReservationLog {
   id: string;

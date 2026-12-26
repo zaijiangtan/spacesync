@@ -15,12 +15,10 @@ import { Card } from '@/components/ui/Card';
 
 const STATUS_COLORS: Record<ReservationStatus, string> = {
   approved: '#930a41',
-  pending: '#ce9c44',
   checked_in: '#0a50a7',
   completed: '#777777',
   expired_released: '#c5793a',
   cancelled: '#b0b0b0',
-  rejected: '#644d56',
 };
 
 export function UtilizationChart({

@@ -47,12 +47,9 @@ interface SpaceState {
     id: string,
     draft: Omit<BookingDraft, 'excludeReservationId'>,
   ) => Promise<Reservation>;
-  approveBooking: (id: string) => Promise<void>;
-  rejectBooking: (id: string, reason: string) => Promise<void>;
   cancelBooking: (id: string) => Promise<void>;
   checkInBooking: (id: string, code: string) => Promise<void>;
   completeBooking: (id: string) => Promise<void>;
-  runAutoReleaseScan: () => Promise<number>;
   updateRoomStatus: (roomId: string, status: Room['status']) => Promise<void>;
 
   pushToast: (toast: Omit<ToastMessage, 'id'>) => void;
@@ -170,7 +167,11 @@ export const useSpaceStore = create<SpaceState>((set, get) => ({
     }
     const nextTime = formatMinutesToTime(total);
     // 立即更新基准时钟，防止连续快速点击 +10 分钟时读取到旧值（竞态丢失累加）
-    set({ demoDate: nextDate, demoTime: nextTime });
+    set({
+      demoDate: nextDate,
+      demoTime: nextTime,
+      selectedDate: get().selectedDate < nextDate ? nextDate : get().selectedDate,
+    });
     await get().setDemoClock(nextDate, nextTime);
   },
 
@@ -179,8 +180,9 @@ export const useSpaceStore = create<SpaceState>((set, get) => ({
       const result = await spaceApi.updateDemoClock(date, time);
       const db = mockGetBootstrap();
       set({
-        demoDate: date,
-        demoTime: time,
+        demoDate: db.demoDate,
+        demoTime: db.demoTime,
+        selectedDate: get().selectedDate < db.demoDate ? db.demoDate : get().selectedDate,
         reservations: db.reservations,
         logs: db.logs,
       });
@@ -198,6 +200,13 @@ export const useSpaceStore = create<SpaceState>((set, get) => ({
         });
       }
     } catch (err) {
+      // 失败时回滚到持久化状态，避免前端显示时间与底层数据不一致
+      const db = mockGetBootstrap();
+      set({
+        demoDate: db.demoDate,
+        demoTime: db.demoTime,
+        selectedDate: get().selectedDate < db.demoDate ? db.demoDate : get().selectedDate,
+      });
       get().pushToast({
         type: 'error',
         title: '调整时间失败',
@@ -272,45 +281,6 @@ export const useSpaceStore = create<SpaceState>((set, get) => ({
     }
   },
 
-  approveBooking: async (id) => {
-    set({ isMutating: true });
-    try {
-      await spaceApi.approveReservation(id, get().currentUser);
-      const db = mockGetBootstrap();
-      set({ reservations: db.reservations, logs: db.logs, isMutating: false });
-      get().pushToast({
-        type: 'success',
-        title: '已通过审批',
-      });
-    } catch (err) {
-      set({ isMutating: false });
-      get().pushToast({
-        type: 'error',
-        title: '审批失败',
-        description: normalizeErrorMessage(err),
-      });
-      throw err;
-    }
-  },
-
-  rejectBooking: async (id, reason) => {
-    set({ isMutating: true });
-    try {
-      await spaceApi.rejectReservation(id, reason, get().currentUser);
-      const db = mockGetBootstrap();
-      set({ reservations: db.reservations, logs: db.logs, isMutating: false });
-      get().pushToast({ type: 'warning', title: '已驳回申请', description: '该时段已重新开放' });
-    } catch (err) {
-      set({ isMutating: false });
-      get().pushToast({
-        type: 'error',
-        title: '驳回失败',
-        description: normalizeErrorMessage(err),
-      });
-      throw err;
-    }
-  },
-
   cancelBooking: async (id) => {
     set({ isMutating: true });
     try {
@@ -362,28 +332,6 @@ export const useSpaceStore = create<SpaceState>((set, get) => ({
       get().pushToast({
         type: 'error',
         title: '操作失败',
-        description: normalizeErrorMessage(err),
-      });
-      throw err;
-    }
-  },
-
-  runAutoReleaseScan: async () => {
-    set({ isMutating: true });
-    try {
-      const result = await spaceApi.runAutoRelease();
-      const db = mockGetBootstrap();
-      set({ reservations: db.reservations, logs: db.logs, isMutating: false });
-      get().pushToast({
-        type: result.count > 0 ? 'warning' : 'info',
-        title: result.count > 0 ? `已释放 ${result.count} 条逾期预约` : '暂无逾期未签到预约',
-      });
-      return result.count;
-    } catch (err) {
-      set({ isMutating: false });
-      get().pushToast({
-        type: 'error',
-        title: '巡检失败',
         description: normalizeErrorMessage(err),
       });
       throw err;

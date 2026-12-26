@@ -321,11 +321,9 @@ export function DayTimeline({
                     const canViewDetail = viewerIsAdmin || item.userId === viewerUserId;
                     const displayTitle = canViewDetail
                       ? item.title
-                      : item.status === 'pending'
-                        ? '待审核占用'
-                        : item.status === 'checked_in'
-                          ? '使用中'
-                          : '已被占用';
+                      : item.status === 'checked_in'
+                        ? '使用中'
+                        : '已被占用';
 
                     return (
                       <button

@@ -232,6 +232,13 @@ export function mockRescheduleReservation({
     });
   }
 
+  const existingCodes = new Set(
+    db.reservations
+      .filter((r) => r.roomId === room.id && r.date === draft.date)
+      .map((r) => r.checkInCode),
+  );
+  existingCodes.add(target.checkInCode);
+
   const oldSlot = `${target.date} ${target.startTime}–${target.endTime}`;
   const updated: Reservation = {
     ...target,
@@ -243,7 +250,7 @@ export function mockRescheduleReservation({
     startTime: draft.startTime,
     endTime: draft.endTime,
     status: 'approved',
-    checkInCode: generateCheckInCode(new Set([target.checkInCode])),
+    checkInCode: generateCheckInCode(existingCodes),
     updatedAt: nowIso(db.demoDate, db.demoTime),
   };
 
@@ -260,105 +267,9 @@ export function mockRescheduleReservation({
   return updated;
 }
 
-export function mockApproveReservation(reservationId: string, actor: User): Reservation {
-  if (actor.role !== 'admin') {
-    throw new ApiError({ code: 'FORBIDDEN', status: 403, message: '仅场地管理员可执行审批操作' });
-  }
-  const db = loadDb();
-  const target = db.reservations.find((r) => r.id === reservationId);
-  if (!target) {
-    throw new ApiError({ code: 'NOT_FOUND', status: 404, message: '未找到对应预约记录' });
-  }
-  if (target.status !== 'pending') {
-    throw new ApiError({
-      code: 'INVALID_STATUS',
-      status: 409,
-      message: '该预约已被处理，请刷新列表后查看',
-    });
-  }
-
-  const room = db.rooms.find((r) => r.id === target.roomId);
-  const check = validateBookingDraft(
-    {
-      roomId: target.roomId,
-      date: target.date,
-      startTime: target.startTime,
-      endTime: target.endTime,
-      title: target.title,
-      purpose: target.purpose,
-      attendees: target.attendees,
-      excludeReservationId: target.id,
-    },
-    room,
-    db.reservations,
-  );
-  if (check.conflicts.length > 0) {
-    throw new ApiError({
-      code: 'TIME_CONFLICT',
-      status: 409,
-      message: `审批拦截：与「${check.conflicts[0].title}」存在时间冲突`,
-    });
-  }
-
-  const updated: Reservation = {
-    ...target,
-    status: 'approved',
-    reviewerName: actor.name,
-    rejectReason: undefined,
-    updatedAt: nowIso(db.demoDate, db.demoTime),
-  };
-  db.reservations = db.reservations.map((r) => (r.id === reservationId ? updated : r));
-  appendLog(db, updated, room, 'approve', actor, `审批通过「${updated.title}」，时段已锁定`);
-  saveDb(db);
-  return updated;
-}
-
-export function mockRejectReservation(
-  reservationId: string,
-  reason: string,
-  actor: User,
-): Reservation {
-  if (actor.role !== 'admin') {
-    throw new ApiError({ code: 'FORBIDDEN', status: 403, message: '仅场地管理员可执行驳回操作' });
-  }
-  const trimmedReason = reason.trim();
-  if (trimmedReason.length < 2) {
-    throw new ApiError({
-      code: 'REASON_REQUIRED',
-      status: 400,
-      message: '请填写驳回原因（至少 2 字）',
-    });
-  }
-
-  const db = loadDb();
-  const target = db.reservations.find((r) => r.id === reservationId);
-  if (!target) {
-    throw new ApiError({ code: 'NOT_FOUND', status: 404, message: '未找到对应预约记录' });
-  }
-  if (target.status !== 'pending') {
-    throw new ApiError({
-      code: 'INVALID_STATUS',
-      status: 409,
-      message: '仅待审批预约可驳回',
-    });
-  }
-
-  const room = db.rooms.find((r) => r.id === target.roomId);
-  const updated: Reservation = {
-    ...target,
-    status: 'rejected',
-    rejectReason: trimmedReason,
-    reviewerName: actor.name,
-    updatedAt: nowIso(db.demoDate, db.demoTime),
-  };
-  db.reservations = db.reservations.map((r) => (r.id === reservationId ? updated : r));
-  appendLog(db, updated, room, 'reject', actor, `驳回「${updated.title}」：${trimmedReason}`);
-  saveDb(db);
-  return updated;
-}
-
 export function mockCancelReservation(reservationId: string, actor: User): Reservation {
   const db = loadDb();
+  autoReleaseExpiredInDb(db);
   const target = db.reservations.find((r) => r.id === reservationId);
   if (!target) {
     throw new ApiError({ code: 'NOT_FOUND', status: 404, message: '未找到对应预约记录' });
@@ -392,15 +303,26 @@ export function mockCheckInReservation(
   actor: User,
 ): Reservation {
   const db = loadDb();
+  autoReleaseExpiredInDb(db);
   const target = db.reservations.find((r) => r.id === reservationId);
   if (!target) {
     throw new ApiError({ code: 'NOT_FOUND', status: 404, message: '未找到对应预约记录' });
+  }
+  if (actor.role !== 'admin' && target.userId !== actor.id) {
+    throw new ApiError({ code: 'FORBIDDEN', status: 403, message: '仅申请人本人或管理员可签到' });
   }
   if (target.status === 'checked_in') {
     throw new ApiError({
       code: 'ALREADY_CHECKED_IN',
       status: 409,
       message: '该预约已完成签到，请勿重复核销',
+    });
+  }
+  if (target.status === 'expired_released') {
+    throw new ApiError({
+      code: 'CHECK_IN_WINDOW_CLOSED',
+      status: 409,
+      message: '已过签到截止时间，该预约已自动释放',
     });
   }
   const windowState = getCheckInWindowState(target, db.demoDate, db.demoTime);
@@ -446,6 +368,13 @@ export function mockCompleteReservation(reservationId: string, actor: User): Res
       message: '仅“使用中”的预约可执行结束归档',
     });
   }
+  if (actor.role !== 'admin' && target.userId !== actor.id) {
+    throw new ApiError({
+      code: 'FORBIDDEN',
+      status: 403,
+      message: '仅申请人本人或管理员可结束预约',
+    });
+  }
   const room = db.rooms.find((r) => r.id === target.roomId);
   const updated: Reservation = {
     ...target,
@@ -456,13 +385,6 @@ export function mockCompleteReservation(reservationId: string, actor: User): Res
   appendLog(db, updated, room, 'complete', actor, `结束并归档「${updated.title}」`);
   saveDb(db);
   return updated;
-}
-
-/** 扫描并自动释放所有超过签到截止时间仍未核销的预约 */
-export function mockRunAutoRelease(): { released: Reservation[]; count: number } {
-  const db = loadDb();
-  const releasedList = autoReleaseExpiredInDb(db);
-  return { released: releasedList, count: releasedList.length };
 }
 
 export function mockUpdateRoomStatus(roomId: string, status: Room['status'], actor: User): Room {

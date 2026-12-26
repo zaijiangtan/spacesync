@@ -10,8 +10,8 @@ export interface MockDatabaseState {
   demoTime: string;
 }
 
-const DB_VERSION = 3;
-const STORAGE_KEY = 'spacesync.db.v3';
+const DB_VERSION = 4;
+const STORAGE_KEY = 'spacesync.db.v4';
 
 export function createSeedRooms(): Room[] {
   return [
@@ -26,8 +26,6 @@ export function createSeedRooms(): Room[] {
       equipment: ['投影仪', '智能白板', '视频会议'],
       openTime: '08:00',
       closeTime: '22:00',
-      requiresApproval: false,
-      doorCode: '4821',
       description: '采光良好，配可移动组合桌椅，适合课题组周会、答辩预演与小组头脑风暴。',
       accentColor: '#930a41',
       status: 'available',
@@ -43,8 +41,6 @@ export function createSeedRooms(): Room[] {
       equipment: ['投影仪', '音响麦克风', '视频会议', '录制设备'],
       openTime: '08:30',
       closeTime: '21:30',
-      requiresApproval: false,
-      doorCode: '9104',
       description: '双屏阶梯路演空间，支持线上同步直播录制，适合创新创业答辩与学术沙龙。',
       accentColor: '#0a50a7',
       status: 'available',
@@ -60,8 +56,6 @@ export function createSeedRooms(): Room[] {
       equipment: ['智能白板', '静音隔音'],
       openTime: '08:00',
       closeTime: '22:00',
-      requiresApproval: false,
-      doorCode: '7340',
       description: '专业隔音玻璃间，配备电子墨水白板与高速有线网络，预约后即刻生效。',
       accentColor: '#ce9c44',
       status: 'available',
@@ -77,8 +71,6 @@ export function createSeedRooms(): Room[] {
       equipment: ['投影仪', '视频会议', '音响麦克风'],
       openTime: '08:00',
       closeTime: '21:00',
-      requiresApproval: false,
-      doorCode: '1182',
       description: '正式圆桌会议布局，适合学院评审会、跨专业项目对接与企业宣讲筹备。',
       accentColor: '#644d56',
       status: 'available',
@@ -94,8 +86,6 @@ export function createSeedRooms(): Room[] {
       equipment: ['音响麦克风', '静音隔音', '录制设备'],
       openTime: '09:00',
       closeTime: '22:00',
-      requiresApproval: false,
-      doorCode: '5093',
       description: '木地板与整面镜墙设计，配备专业扩声系统，适合社团排练与主持彩排。',
       accentColor: '#ce9c44',
       status: 'available',
@@ -111,8 +101,6 @@ export function createSeedRooms(): Room[] {
       equipment: ['智能白板', '投影仪'],
       openTime: '08:00',
       closeTime: '22:00',
-      requiresApproval: false,
-      doorCode: '2196',
       description: '靠近东侧露台的小型讨论间，配备智能白板与投影设备，适合小组讨论与头脑风暴。',
       accentColor: '#777777',
       status: 'maintenance',

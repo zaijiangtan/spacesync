@@ -22,7 +22,7 @@ function NotFoundPage() {
       action={
         <Link
           to="/"
-          className="inline-flex h-8 items-center rounded-lg bg-indigo-600 px-3 text-xs font-medium text-white hover:bg-indigo-700"
+          className="inline-flex h-8 items-center rounded-[3px] bg-[#9a1647] px-3 text-xs font-medium text-white hover:bg-[#83113b]"
         >
           回到首页
         </Link>

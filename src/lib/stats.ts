@@ -29,7 +29,7 @@ export function calculateRoomUtilizations(
           bookedMinutes += e - s;
         }
       }
-      if (item.status === 'pending' || item.status === 'approved' || item.status === 'checked_in') {
+      if (item.status === 'approved' || item.status === 'checked_in') {
         activeCount += 1;
       } else if (item.status === 'completed') {
         completedCount += 1;
@@ -68,12 +68,10 @@ export function calculateStatusBreakdown(
   }
   const order: ReservationStatus[] = [
     'approved',
-    'pending',
     'checked_in',
     'completed',
     'expired_released',
     'cancelled',
-    'rejected',
   ];
   return order
     .map((status) => ({
@@ -88,7 +86,6 @@ export function calculateStatusBreakdown(
 export function calculateOverviewMetrics(rooms: Room[], reservations: Reservation[], date: string) {
   const dayUtilizations = calculateRoomUtilizations(rooms, reservations, date);
   const availableRooms = rooms.filter((r) => r.status === 'available').length;
-  const pendingCount = reservations.filter((r) => r.status === 'pending').length;
   const dayReservations = reservations.filter((r) => r.date === date);
   const avgUtilization =
     dayUtilizations.length > 0
@@ -99,7 +96,7 @@ export function calculateOverviewMetrics(rooms: Room[], reservations: Reservatio
         ) / 10
       : 0;
   const activeDayBookings = dayReservations.filter(
-    (r) => r.status === 'pending' || r.status === 'approved' || r.status === 'checked_in',
+    (r) => r.status === 'approved' || r.status === 'checked_in',
   ).length;
   const totalReleased = reservations.filter(
     (r) => r.status === 'expired_released' || r.status === 'cancelled',
@@ -108,7 +105,6 @@ export function calculateOverviewMetrics(rooms: Room[], reservations: Reservatio
   return {
     totalRooms: rooms.length,
     availableRooms,
-    pendingCount,
     avgUtilization,
     activeDayBookings,
     totalReleased,

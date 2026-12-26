@@ -30,13 +30,13 @@ export class ErrorBoundary extends Component<Props, State> {
   render(): ReactNode {
     if (this.state.hasError) {
       return (
-        <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
-          <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-            <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-lg bg-rose-100 text-rose-700">
+        <div className="flex min-h-screen items-center justify-center bg-[#faf9f7] p-6">
+          <div className="max-w-md rounded-[4px] border border-[#e8e5df] border-t-2 border-t-[#9a1647] bg-white p-6 text-center shadow-sm">
+            <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-[3px] bg-[#fcf4f7] text-[#9a1647]">
               <AlertTriangle className="h-5 w-5" />
             </div>
-            <h1 className="text-base font-semibold text-zinc-900">页面遇到了一点问题</h1>
-            <p className="mt-1.5 text-sm text-zinc-500">{this.state.message}</p>
+            <h1 className="text-base font-semibold text-[#1f242d]">页面遇到了一点问题</h1>
+            <p className="mt-1.5 text-sm text-[#78716c]">{this.state.message}</p>
             <Button className="mt-5" onClick={this.handleReload}>
               返回首页
             </Button>

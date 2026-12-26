@@ -25,7 +25,7 @@ export function RoomDetailPage() {
   const error = useSpaceStore((s) => s.error);
   const refreshData = useSpaceStore((s) => s.refreshData);
 
-  const [bookingSlot, setBookingSlot] = useState<{ start: string; end: string } | null>(null);
+  const [bookingSlot, setBookingSlot] = useState<{ start?: string; end?: string } | null>(null);
   const [selectedRes, setSelectedRes] = useState<Reservation | null>(null);
 
   const isAdmin = currentUser.role === 'admin';
@@ -143,7 +143,7 @@ export function RoomDetailPage() {
           <Button
             size="lg"
             disabled={room.status !== 'available'}
-            onClick={() => setBookingSlot({ start: '11:00', end: '12:30' })}
+            onClick={() => setBookingSlot({})}
           >
             {room.status === 'available' ? '预约此场地' : '暂不可约'}
           </Button>
@@ -195,11 +195,6 @@ export function RoomDetailPage() {
                       {meta.label}
                     </Badge>
                   </div>
-                  {canViewDetail && res.rejectReason && (
-                    <p className="mt-2 rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs text-rose-700">
-                      未通过原因：{res.rejectReason}
-                    </p>
-                  )}
                 </Card>
               );
             })}

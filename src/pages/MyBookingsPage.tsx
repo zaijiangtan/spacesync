@@ -119,7 +119,7 @@ export function MyBookingsPage() {
             const room = roomMap.get(item.roomId);
             const meta = STATUS_META[item.status];
             const isTerminal = TERMINAL_STATUSES.includes(item.status);
-            const canReschedule = item.status === 'pending' || item.status === 'approved';
+            const canReschedule = item.status === 'approved';
             const canCheckIn = item.status === 'approved';
             const windowState = canCheckIn ? getCheckInWindowState(item, demoDate, demoTime) : null;
             const leftAccent =
@@ -166,12 +166,6 @@ export function MyBookingsPage() {
                         )}
                       >
                         {windowState.reason}
-                      </p>
-                    )}
-
-                    {item.rejectReason && (
-                      <p className="rounded-lg bg-rose-50 px-3 py-1.5 text-xs text-rose-700">
-                        未通过原因：{item.rejectReason}
                       </p>
                     )}
                   </div>
