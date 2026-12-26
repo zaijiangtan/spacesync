@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { BUSINESS_RULES } from '@/config/rules';
+import { countUserActiveBookings, findConflictingReservations } from '@/lib/conflictEngine';
 import { calculateOverviewMetrics } from '@/lib/stats';
 import { formatReadableDate, shiftDate } from '@/lib/time';
 import { useSpaceStore } from '@/store/useSpaceStore';
@@ -18,6 +19,8 @@ const INITIAL_FILTER: RoomFilterValue = {
   category: 'all',
   minCapacity: 0,
   onlyAvailable: false,
+  slotStart: '',
+  slotEnd: '',
 };
 
 export function ExplorePage() {
@@ -42,6 +45,14 @@ export function ExplorePage() {
     [rooms, reservations, selectedDate],
   );
 
+  const activeSlotFilter =
+    filter.slotStart !== '' && filter.slotEnd !== '' && filter.slotStart < filter.slotEnd;
+
+  const userActiveCount = useMemo(
+    () => countUserActiveBookings(reservations, currentUser.id),
+    [reservations, currentUser.id],
+  );
+
   const filteredRooms = useMemo(() => {
     const kw = filter.keyword.trim().toLowerCase();
     return rooms.filter((room) => {
@@ -49,6 +60,18 @@ export function ExplorePage() {
       if (filter.category !== 'all' && room.category !== filter.category) return false;
       if (filter.minCapacity > 0 && room.capacity < filter.minCapacity) return false;
       if (filter.onlyAvailable && room.status !== 'available') return false;
+      if (activeSlotFilter) {
+        if (room.status !== 'available') return false;
+        if (filter.slotStart < room.openTime || filter.slotEnd > room.closeTime) return false;
+        const conflicts = findConflictingReservations(
+          reservations,
+          room.id,
+          selectedDate,
+          filter.slotStart,
+          filter.slotEnd,
+        );
+        if (conflicts.length > 0) return false;
+      }
       if (kw) {
         const haystack = [room.code, room.name, room.building, room.description, ...room.equipment]
           .join(' ')
@@ -57,7 +80,7 @@ export function ExplorePage() {
       }
       return true;
     });
-  }, [rooms, filter]);
+  }, [rooms, reservations, selectedDate, filter, activeSlotFilter]);
 
   const handleQuickBook = (room: Room) => {
     setBookingRoomId(room.id);
@@ -175,13 +198,16 @@ export function ExplorePage() {
               {currentUser.role === 'admin' ? '累计自动释放' : '我的进行中预约'}
             </p>
             <p className="font-editorial mt-0.5 text-2xl font-bold text-[#b58729] tabular-nums">
-              {currentUser.role === 'admin'
-                ? metrics.totalReleased
-                : reservations.filter(
-                    (r) =>
-                      r.userId === currentUser.id &&
-                      (r.status === 'approved' || r.status === 'checked_in'),
-                  ).length}
+              {currentUser.role === 'admin' ? (
+                metrics.totalReleased
+              ) : (
+                <>
+                  {userActiveCount}
+                  <span className="ml-1 font-sans text-xs font-normal text-[#a8a29e]">
+                    / {BUSINESS_RULES.MAX_ACTIVE_BOOKINGS_PER_USER}
+                  </span>
+                </>
+              )}
             </p>
           </div>
         </section>
@@ -235,6 +261,8 @@ export function ExplorePage() {
         onClose={() => setBookingRoomId(null)}
         defaultRoomId={bookingRoomId ?? undefined}
         defaultDate={selectedDate}
+        defaultStartTime={activeSlotFilter ? filter.slotStart : undefined}
+        defaultEndTime={activeSlotFilter ? filter.slotEnd : undefined}
       />
     </div>
   );

@@ -127,6 +127,47 @@ test.describe('SpaceSync core workflows', () => {
     await expect(dialog.getByLabel('结束时间')).toContainText('13:00');
   });
 
+  test('按时段找空房、并发配额展示、跨场地冲突拦截与再次预约', async ({ page }) => {
+    // 首页展示当前用户配额 3 / 4
+    await expect(page.getByText('我的进行中预约')).toBeVisible();
+    await expect(page.getByText('/ 4')).toBeVisible();
+
+    // 按时段反查 14:00–16:00 空房：A301 与 B204 已占用、A305 维护中应被过滤
+    await page.getByLabel('目标开始时段').click();
+    await page.getByRole('option', { name: '14:00', exact: true }).click();
+    await page.getByLabel('目标结束时段').click();
+    await page.getByRole('option', { name: '16:00', exact: true }).click();
+    await expect(page.getByText('已筛选 14:00–16:00 无冲突且开放的场地')).toBeVisible();
+    await expect(page.getByText('致知楼 A301 研讨室')).toHaveCount(0);
+    await expect(page.getByText('创新中心 B204 路演厅')).toHaveCount(0);
+    await expect(page.getByText('致知楼 A305 讨论室')).toHaveCount(0);
+    await expect(page.getByText('工学院 D402 会议室')).toBeVisible();
+
+    // 点「预约」应自动带入目标时段，且触发林知夏本人 14:00–16:00 在 B204 的跨场地冲突拦截
+    await page
+      .getByRole('link', { name: '工学院 D402 会议室' })
+      .locator('xpath=ancestor::div[2]')
+      .getByRole('button', { name: '预约' })
+      .click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.getByLabel('开始时间')).toContainText('14:00');
+    await expect(page.getByLabel('结束时间')).toContainText('16:00');
+    await expect(page.getByRole('dialog')).toContainText('B204');
+    await expect(page.getByRole('dialog')).toContainText('不能同时占用多间场地');
+    await page.getByRole('dialog').getByRole('button', { name: '取消' }).click();
+
+    // 我的预约页：展示配额、日历导出按钮与已结束记录的「再次预约」
+    await page
+      .getByRole('navigation', { name: '主导航' })
+      .getByRole('link', { name: '我的预约' })
+      .click();
+    await expect(page.getByText('进行中 3 / 4')).toBeVisible();
+    await expect(page.getByRole('button', { name: '日历' }).first()).toBeVisible();
+    await page.getByRole('button', { name: '再次预约' }).first().click();
+    await expect(page.getByRole('heading', { name: '再次预约' })).toBeVisible();
+    await expect(page.getByLabel('预约主题')).not.toHaveValue('');
+  });
+
   test('响应式：移动端 390px 宽度下无水平溢出', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');

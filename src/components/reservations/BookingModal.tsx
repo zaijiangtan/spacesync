@@ -20,6 +20,7 @@ interface BookingModalProps {
   open: boolean;
   onClose: () => void;
   editingReservation?: Reservation | null;
+  rebookReservation?: Reservation | null;
   defaultRoomId?: string;
   defaultDate?: string;
   defaultStartTime?: string;
@@ -48,6 +49,7 @@ export function BookingModal({
   open,
   onClose,
   editingReservation,
+  rebookReservation,
   defaultRoomId,
   defaultDate,
   defaultStartTime,
@@ -86,6 +88,29 @@ export function BookingModal({
       setTitle(editingReservation.title);
       setPurpose(editingReservation.purpose);
       setAttendees(editingReservation.attendees);
+    } else if (rebookReservation) {
+      const targetRoom =
+        rooms.find((r) => r.id === rebookReservation.roomId) ??
+        rooms.find((r) => r.status === 'available') ??
+        rooms[0];
+      const origStart = parseTimeToMinutes(rebookReservation.startTime) ?? 600;
+      const origEnd = parseTimeToMinutes(rebookReservation.endTime) ?? origStart + 60;
+      const duration = Math.max(BUSINESS_RULES.MIN_DURATION_MINUTES, origEnd - origStart);
+      const smart = computeSmartDefaultSlot(targetRoom, demoDate, demoDate, demoTime);
+      const smartStart = parseTimeToMinutes(smart.start) ?? origStart;
+      const closeMin = parseTimeToMinutes(targetRoom?.closeTime ?? '22:00') ?? 1320;
+      const fitsToday = smartStart + duration <= closeMin;
+      const targetDate = fitsToday ? demoDate : shiftDate(demoDate, 1);
+      const finalStart = fitsToday ? smartStart : origStart;
+      const finalEnd = Math.min(closeMin, finalStart + duration);
+
+      setRoomId(targetRoom?.id ?? '');
+      setDate(targetDate);
+      setStartTime(formatMinutesToTime(finalStart));
+      setEndTime(formatMinutesToTime(Math.max(finalStart + 30, finalEnd)));
+      setTitle(rebookReservation.title);
+      setPurpose(rebookReservation.purpose);
+      setAttendees(Math.min(rebookReservation.attendees, targetRoom?.capacity ?? 6));
     } else {
       const fallbackRoom =
         rooms.find((r) => r.id === defaultRoomId) ??
@@ -104,6 +129,7 @@ export function BookingModal({
   }, [
     open,
     editingReservation,
+    rebookReservation,
     defaultRoomId,
     defaultDate,
     defaultStartTime,
@@ -148,6 +174,11 @@ export function BookingModal({
     [timeOptions],
   );
 
+  const roomLabelsById = useMemo(
+    () => Object.fromEntries(rooms.map((r) => [r.id, r.code])),
+    [rooms],
+  );
+
   const checkResult = useMemo(
     () =>
       validateBookingDraft(
@@ -168,6 +199,7 @@ export function BookingModal({
           nowTime: demoTime,
           viewerUserId: currentUser.id,
           viewerIsAdmin: currentUser.role === 'admin',
+          roomLabelsById,
         },
       ),
     [
@@ -185,6 +217,7 @@ export function BookingModal({
       demoTime,
       currentUser.id,
       currentUser.role,
+      roomLabelsById,
     ],
   );
 
@@ -220,11 +253,13 @@ export function BookingModal({
       open={open}
       onClose={onClose}
       size="md"
-      title={editingReservation ? '修改预约' : '预约场地'}
+      title={editingReservation ? '修改预约' : rebookReservation ? '再次预约' : '预约场地'}
       subtitle={
         editingReservation
           ? '调整日期或时间后保存，将自动更新场地占用'
-          : '选择场地与时段，提交前会实时检查是否可约'
+          : rebookReservation
+            ? '已预填上次预约的场地、人数与主题，请确认新时段'
+            : '选择场地与时段，提交前会实时检查是否可约'
       }
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">

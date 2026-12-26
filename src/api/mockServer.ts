@@ -127,18 +127,24 @@ export function mockCreateReservation({ draft, actor }: CreateReservationPayload
   const db = loadDb();
   autoReleaseExpiredInDb(db);
   const room = db.rooms.find((r) => r.id === draft.roomId);
+  const roomLabelsById = Object.fromEntries(db.rooms.map((r) => [r.id, r.code]));
   const check = validateBookingDraft(draft, room, db.reservations, {
     nowDate: db.demoDate,
     nowTime: db.demoTime,
     viewerUserId: actor.id,
     viewerIsAdmin: actor.role === 'admin',
+    roomLabelsById,
   });
 
   if (!check.valid || !room) {
     const first = check.issues[0];
+    const isConflictOrQuota =
+      first?.code === 'TIME_CONFLICT' ||
+      first?.code === 'USER_TIME_CONFLICT' ||
+      first?.code === 'QUOTA_EXCEEDED';
     throw new ApiError({
       code: first?.code ?? 'VALIDATION_FAILED',
-      status: first?.code === 'TIME_CONFLICT' ? 409 : 400,
+      status: isConflictOrQuota ? 409 : 400,
       message: first?.message ?? '预约信息校验失败',
       details: { issues: check.issues, suggestions: check.suggestions },
     });
@@ -211,6 +217,7 @@ export function mockRescheduleReservation({
   }
 
   const room = db.rooms.find((r) => r.id === draft.roomId);
+  const roomLabelsById = Object.fromEntries(db.rooms.map((r) => [r.id, r.code]));
   const check = validateBookingDraft(
     { ...draft, excludeReservationId: reservationId },
     room,
@@ -220,13 +227,15 @@ export function mockRescheduleReservation({
       nowTime: db.demoTime,
       viewerUserId: actor.id,
       viewerIsAdmin: actor.role === 'admin',
+      roomLabelsById,
     },
   );
   if (!check.valid || !room) {
     const first = check.issues[0];
+    const isConflict = first?.code === 'TIME_CONFLICT' || first?.code === 'USER_TIME_CONFLICT';
     throw new ApiError({
       code: first?.code ?? 'VALIDATION_FAILED',
-      status: first?.code === 'TIME_CONFLICT' ? 409 : 400,
+      status: isConflict ? 409 : 400,
       message: first?.message ?? '改期校验失败',
       details: { issues: check.issues, suggestions: check.suggestions },
     });

@@ -85,7 +85,7 @@ export interface BookingDraft {
 }
 
 export interface ValidationIssue {
-  field: 'roomId' | 'date' | 'time' | 'title' | 'attendees' | 'conflict' | 'roomStatus';
+  field: 'roomId' | 'date' | 'time' | 'title' | 'attendees' | 'conflict' | 'roomStatus' | 'quota';
   code:
     | 'ROOM_NOT_FOUND'
     | 'ROOM_MAINTENANCE'
@@ -95,6 +95,8 @@ export interface ValidationIssue {
     | 'DURATION_TOO_SHORT'
     | 'DURATION_TOO_LONG'
     | 'TIME_CONFLICT'
+    | 'USER_TIME_CONFLICT'
+    | 'QUOTA_EXCEEDED'
     | 'EMPTY_TITLE'
     | 'INVALID_ATTENDEES'
     | 'EXCEEDS_CAPACITY'

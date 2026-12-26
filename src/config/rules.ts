@@ -13,6 +13,8 @@ export const BUSINESS_RULES = {
   CHECK_IN_GRACE_MINUTES: 15,
   /** 最多可预约含今天在内的连续天数（3 天 = 今天/明天/后天） */
   MAX_ADVANCE_DAYS: 3,
+  /** 普通用户同时持有的最多进行中预约数量（已预约 + 使用中） */
+  MAX_ACTIVE_BOOKINGS_PER_USER: 4,
   /** 冲突时最多推荐的空闲时段数量 */
   MAX_SUGGESTIONS: 3,
 } as const;

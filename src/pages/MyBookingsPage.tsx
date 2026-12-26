@@ -1,8 +1,17 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CheckCircle2, KeyRound, PencilLine, Plus, Trash2 } from 'lucide-react';
-import { STATUS_META, TERMINAL_STATUSES } from '@/config/rules';
-import { getCheckInWindowState } from '@/lib/conflictEngine';
+import {
+  CalendarPlus,
+  CheckCircle2,
+  KeyRound,
+  PencilLine,
+  Plus,
+  RotateCw,
+  Trash2,
+} from 'lucide-react';
+import { BUSINESS_RULES, STATUS_META, TERMINAL_STATUSES } from '@/config/rules';
+import { countUserActiveBookings, getCheckInWindowState } from '@/lib/conflictEngine';
+import { downloadReservationIcs } from '@/lib/ics';
 import { useSpaceStore } from '@/store/useSpaceStore';
 import type { Reservation, ReservationStatus } from '@/types/domain';
 import { BookingModal } from '@/components/reservations/BookingModal';
@@ -33,6 +42,7 @@ export function MyBookingsPage() {
   const refreshData = useSpaceStore((s) => s.refreshData);
   const cancelBooking = useSpaceStore((s) => s.cancelBooking);
   const completeBooking = useSpaceStore((s) => s.completeBooking);
+  const pushToast = useSpaceStore((s) => s.pushToast);
 
   const [searchParams, setSearchParams] = useSearchParams();
   const validStatusKeys = new Set<string>(STATUS_TABS.map((t) => t.key));
@@ -48,9 +58,15 @@ export function MyBookingsPage() {
     setSearchParams(searchParams, { replace: true });
   };
   const [editing, setEditing] = useState<Reservation | null>(null);
+  const [rebooking, setRebooking] = useState<Reservation | null>(null);
   const [creatingOpen, setCreatingOpen] = useState(false);
   const [checkingIn, setCheckingIn] = useState<Reservation | null>(null);
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
+
+  const userActiveCount = useMemo(
+    () => countUserActiveBookings(reservations, currentUser.id),
+    [reservations, currentUser.id],
+  );
 
   const roomMap = useMemo(() => new Map(rooms.map((r) => [r.id, r])), [rooms]);
 
@@ -74,7 +90,14 @@ export function MyBookingsPage() {
             <span className="h-5 w-[3px] bg-[#930a41]" aria-hidden="true" />
             {currentUser.role === 'admin' ? '全部预约' : '我的预约'}
           </h1>
-          <p className="mt-1 text-sm text-[#666666]">管理已提交的预约，支持改期、签到或取消。</p>
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-[#666666]">
+            <span>管理已提交的预约，支持改期、签到、导出日历或再次预约。</span>
+            {currentUser.role !== 'admin' && (
+              <span className="inline-flex items-center rounded-[2px] border border-[#ebd2db] bg-[#fcf4f7] px-2 py-0.5 text-xs font-medium text-[#9a1647] tabular-nums">
+                进行中 {userActiveCount} / {BUSINESS_RULES.MAX_ACTIVE_BOOKINGS_PER_USER}
+              </span>
+            )}
+          </p>
         </div>
         <Button onClick={() => setCreatingOpen(true)}>
           <Plus className="h-4 w-4" />
@@ -201,6 +224,31 @@ export function MyBookingsPage() {
                       </Button>
                     )}
 
+                    {item.status === 'approved' && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          downloadReservationIcs(item, room);
+                          pushToast({
+                            type: 'success',
+                            title: '已导出日历文件',
+                            description: '打开 .ics 文件即可导入系统日历（不含签到码）',
+                          });
+                        }}
+                      >
+                        <CalendarPlus className="h-3.5 w-3.5" />
+                        日历
+                      </Button>
+                    )}
+
+                    {isTerminal && (
+                      <Button size="sm" variant="secondary" onClick={() => setRebooking(item)}>
+                        <RotateCw className="h-3.5 w-3.5" />
+                        再次预约
+                      </Button>
+                    )}
+
                     {!isTerminal &&
                       item.status !== 'checked_in' &&
                       (confirmCancelId === item.id ? (
@@ -252,6 +300,12 @@ export function MyBookingsPage() {
         open={editing !== null}
         onClose={() => setEditing(null)}
         editingReservation={editing}
+      />
+
+      <BookingModal
+        open={rebooking !== null}
+        onClose={() => setRebooking(null)}
+        rebookReservation={rebooking}
       />
 
       <CheckInModal reservation={checkingIn} onClose={() => setCheckingIn(null)} />

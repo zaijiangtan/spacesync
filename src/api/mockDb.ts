@@ -10,8 +10,8 @@ export interface MockDatabaseState {
   demoTime: string;
 }
 
-const DB_VERSION = 4;
-const STORAGE_KEY = 'spacesync.db.v4';
+const DB_VERSION = 5;
+const STORAGE_KEY = 'spacesync.db.v5';
 
 export function createSeedRooms(): Room[] {
   return [
@@ -192,8 +192,8 @@ export function createSeedReservations(demoDate: string = DEFAULT_DEMO_DATE): Re
       purpose: '介绍 TypeScript 类型安全与 Playwright 实践',
       attendees: 36,
       date: demoDate,
-      startTime: '15:00',
-      endTime: '17:00',
+      startTime: '14:00',
+      endTime: '16:00',
       status: 'approved',
       checkInCode: '5519',
       createdAt: `${demoDate}T09:05:00`,
@@ -227,8 +227,8 @@ export function createSeedReservations(demoDate: string = DEFAULT_DEMO_DATE): Re
       purpose: '集中完成英文摘要与排版微调',
       attendees: 5,
       date: demoDate,
-      startTime: '13:00',
-      endTime: '14:30',
+      startTime: '12:00',
+      endTime: '13:30',
       status: 'approved',
       checkInCode: '3208',
       createdAt: `${prevDate}T20:10:00`,
@@ -328,7 +328,7 @@ export function createSeedLogs(demoDate: string = DEFAULT_DEMO_DATE): Reservatio
       action: 'create',
       actorName: '林知夏',
       actorRole: 'user',
-      summary: `预约「前端工程化经验分享会」（${demoDate} 15:00–17:00）`,
+      summary: `预约「前端工程化经验分享会」（${demoDate} 14:00–16:00）`,
       timestamp: `${demoDate}T09:05:00`,
     },
     {

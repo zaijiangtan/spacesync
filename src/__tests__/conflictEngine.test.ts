@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  countUserActiveBookings,
   findConflictingReservations,
   findExpiredUncheckedReservations,
+  findUserOverlappingReservations,
   generateCheckInCode,
   getCheckInWindowState,
   suggestAvailableSlots,
   validateBookingDraft,
 } from '@/lib/conflictEngine';
+import { buildReservationIcs } from '@/lib/ics';
 import { isTimeRangeOverlapping, isValidDateString, parseTimeToMinutes } from '@/lib/time';
 import type { Reservation, Room } from '@/types/domain';
 
@@ -330,5 +333,114 @@ describe('check-in window and auto-release rules', () => {
     });
     expect(day4.valid).toBe(false);
     expect(day4.issues.some((i) => i.code === 'DATE_OUT_OF_RANGE')).toBe(true);
+  });
+});
+
+describe('cross-room personal conflict, quota, and ICS export', () => {
+  it('blocks same user booking two different rooms at overlapping times', () => {
+    const existing = [
+      makeRes({
+        id: 'other-room',
+        roomId: 'room-b204',
+        userId: 'u-self',
+        startTime: '14:00',
+        endTime: '16:00',
+        title: '已有 B204 会议',
+      }),
+    ];
+    expect(
+      findUserOverlappingReservations(
+        existing,
+        'u-self',
+        '2026-12-26',
+        '15:00',
+        '17:00',
+        sampleRoom.id,
+      ),
+    ).toHaveLength(1);
+
+    const check = validateBookingDraft(
+      {
+        roomId: sampleRoom.id,
+        date: '2026-12-26',
+        startTime: '15:00',
+        endTime: '17:00',
+        title: '尝试跨房撞车',
+        purpose: '',
+        attendees: 4,
+      },
+      sampleRoom,
+      existing,
+      {
+        viewerUserId: 'u-self',
+        viewerIsAdmin: false,
+        roomLabelsById: { 'room-b204': 'B204' },
+      },
+    );
+    expect(check.valid).toBe(false);
+    expect(check.issues.some((i) => i.code === 'USER_TIME_CONFLICT')).toBe(true);
+    expect(check.issues.find((i) => i.code === 'USER_TIME_CONFLICT')?.message).toContain('B204');
+  });
+
+  it('enforces active booking quota for regular users but exempts admins and reschedule', () => {
+    const fourActive = [1, 2, 3, 4].map((n) =>
+      makeRes({
+        id: `r-${n}`,
+        userId: 'u-self',
+        startTime: `${8 + n * 2}:00`,
+        endTime: `${9 + n * 2}:00`,
+      }),
+    );
+    expect(countUserActiveBookings(fourActive, 'u-self')).toBe(4);
+
+    const blocked = validateBookingDraft(
+      {
+        roomId: sampleRoom.id,
+        date: '2026-12-27',
+        startTime: '10:00',
+        endTime: '11:00',
+        title: '超额预约',
+        purpose: '',
+        attendees: 4,
+      },
+      sampleRoom,
+      fourActive,
+      { viewerUserId: 'u-self', viewerIsAdmin: false },
+    );
+    expect(blocked.issues.some((i) => i.code === 'QUOTA_EXCEEDED')).toBe(true);
+
+    const adminAllowed = validateBookingDraft(
+      {
+        roomId: sampleRoom.id,
+        date: '2026-12-27',
+        startTime: '10:00',
+        endTime: '11:00',
+        title: '管理员不受限',
+        purpose: '',
+        attendees: 4,
+      },
+      sampleRoom,
+      fourActive,
+      { viewerUserId: 'u-self', viewerIsAdmin: true },
+    );
+    expect(adminAllowed.issues.some((i) => i.code === 'QUOTA_EXCEEDED')).toBe(false);
+  });
+
+  it('builds valid .ics calendar content without leaking the check-in code', () => {
+    const res = makeRes({
+      id: 'ics-1',
+      title: '小组评审',
+      date: '2026-12-26',
+      startTime: '14:00',
+      endTime: '15:30',
+      checkInCode: '9876',
+    });
+    const ics = buildReservationIcs(res, sampleRoom);
+    expect(ics).toContain('BEGIN:VCALENDAR');
+    expect(ics).toContain('BEGIN:VEVENT');
+    expect(ics).toContain('DTSTART:20261226T140000');
+    expect(ics).toContain('DTEND:20261226T153000');
+    expect(ics).toContain('[A301] 小组评审');
+    expect(ics).not.toContain('9876');
   });
 });

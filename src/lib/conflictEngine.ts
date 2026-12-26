@@ -18,10 +18,48 @@ import type {
 export interface ValidateBookingOptions {
   nowDate?: string;
   nowTime?: string;
-  /** 当前操作用户 ID，用于区分“与自己预约重叠”与“被他人占用” */
+  /** 当前操作用户 ID，用于区分“与自己预约重叠”与“被他人占用”及跨场地查重 */
   viewerUserId?: string;
-  /** 是否为管理员视角（管理员可见他人预约人与主题） */
+  /** 是否为管理员视角（管理员可见他人预约人与主题，且不受个人并发额度限制） */
   viewerIsAdmin?: boolean;
+  /** 可选场地 ID → 简称/编号映射，用于跨场地冲突提示文案 */
+  roomLabelsById?: Record<string, string>;
+}
+
+/** 统计用户当前持有的进行中预约数量（已预约 + 使用中） */
+export function countUserActiveBookings(reservations: Reservation[], userId: string): number {
+  return reservations.filter((item) => item.userId === userId && isBlockingReservation(item))
+    .length;
+}
+
+/**
+ * 查找同一用户在同一天内、与指定时间段 [startTime, endTime) 重叠的其他场地预约。
+ * 用于防止一人在同一时段同时占据多间教室。
+ */
+export function findUserOverlappingReservations(
+  reservations: Reservation[],
+  userId: string,
+  date: string,
+  startTime: string,
+  endTime: string,
+  excludeRoomId?: string,
+  excludeId?: string,
+): Reservation[] {
+  const start = parseTimeToMinutes(startTime);
+  const end = parseTimeToMinutes(endTime);
+  if (start === null || end === null || start >= end) return [];
+
+  return reservations.filter((item) => {
+    if (item.userId !== userId || item.date !== date) return false;
+    if (excludeRoomId && item.roomId === excludeRoomId) return false;
+    if (excludeId && item.id === excludeId) return false;
+    if (!isBlockingReservation(item)) return false;
+
+    const itemStart = parseTimeToMinutes(item.startTime);
+    const itemEnd = parseTimeToMinutes(item.endTime);
+    if (itemStart === null || itemEnd === null) return false;
+    return isTimeRangeOverlapping(start, end, itemStart, itemEnd);
+  });
 }
 
 /** 判断某条预约当前是否占用场地时间槽 */
@@ -71,6 +109,7 @@ export function suggestAvailableSlots(
   maxCount: number = BUSINESS_RULES.MAX_SUGGESTIONS,
   nowDate?: string,
   nowTime?: string,
+  viewerUserId?: string,
 ): TimeSlotSuggestion[] {
   const open = parseTimeToMinutes(room.openTime);
   const close = parseTimeToMinutes(room.closeTime);
@@ -93,15 +132,28 @@ export function suggestAvailableSlots(
     start += step
   ) {
     const end = start + alignedDuration;
+    const startLabel = formatMinutesToTime(start);
+    const endLabel = formatMinutesToTime(end);
     const conflicts = findConflictingReservations(
       reservations,
       room.id,
       date,
-      formatMinutesToTime(start),
-      formatMinutesToTime(end),
+      startLabel,
+      endLabel,
       excludeId,
     );
-    if (conflicts.length === 0) {
+    const userOverlaps = viewerUserId
+      ? findUserOverlappingReservations(
+          reservations,
+          viewerUserId,
+          date,
+          startLabel,
+          endLabel,
+          room.id,
+          excludeId,
+        )
+      : [];
+    if (conflicts.length === 0 && userOverlaps.length === 0) {
       const distance = preferred === null ? start - open : Math.abs(start - preferred);
       candidates.push({ start, end, distance });
     }
@@ -282,12 +334,38 @@ export function validateBookingDraft(
         draft.excludeReservationId,
       );
 
+      const userOverlaps =
+        options.viewerUserId && !options.viewerIsAdmin
+          ? findUserOverlappingReservations(
+              existingReservations,
+              options.viewerUserId,
+              draft.date,
+              draft.startTime,
+              draft.endTime,
+              room.id,
+              draft.excludeReservationId,
+            )
+          : [];
+
       if (conflicts.length > 0) {
         issues.push({
           field: 'conflict',
           code: 'TIME_CONFLICT',
           message: formatConflictMessage(conflicts[0], options),
         });
+      }
+
+      if (userOverlaps.length > 0) {
+        const other = userOverlaps[0];
+        const roomLabel = options.roomLabelsById?.[other.roomId] ?? other.roomId;
+        issues.push({
+          field: 'conflict',
+          code: 'USER_TIME_CONFLICT',
+          message: `你在 ${other.startTime}–${other.endTime} 已预约「${roomLabel}」（${other.title}），不能同时占用多间场地`,
+        });
+      }
+
+      if (conflicts.length > 0 || userOverlaps.length > 0) {
         suggestions = suggestAvailableSlots(
           room,
           existingReservations,
@@ -298,8 +376,21 @@ export function validateBookingDraft(
           BUSINESS_RULES.MAX_SUGGESTIONS,
           options.nowDate,
           options.nowTime,
+          options.viewerIsAdmin ? undefined : options.viewerUserId,
         );
       }
+    }
+  }
+
+  // 并发预约配额限制（仅新建预约且非管理员时检查）
+  if (options.viewerUserId && !options.viewerIsAdmin && !draft.excludeReservationId) {
+    const activeCount = countUserActiveBookings(existingReservations, options.viewerUserId);
+    if (activeCount >= BUSINESS_RULES.MAX_ACTIVE_BOOKINGS_PER_USER) {
+      issues.push({
+        field: 'quota',
+        code: 'QUOTA_EXCEEDED',
+        message: `你当前已有 ${activeCount} 条进行中预约，每人同时最多持有 ${BUSINESS_RULES.MAX_ACTIVE_BOOKINGS_PER_USER} 条，请先完成或取消部分预约`,
+      });
     }
   }
 
