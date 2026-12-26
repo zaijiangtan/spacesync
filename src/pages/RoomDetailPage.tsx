@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ChevronLeft, ChevronRight, Clock, MapPin, Users } from 'lucide-react';
-import { CATEGORY_LABELS, STATUS_META } from '@/config/rules';
+import { BUSINESS_RULES, CATEGORY_LABELS, STATUS_META } from '@/config/rules';
 import { formatReadableDate, shiftDate } from '@/lib/time';
 import { useSpaceStore } from '@/store/useSpaceStore';
 import type { Reservation } from '@/types/domain';
@@ -21,6 +21,7 @@ export function RoomDetailPage() {
   const setSelectedDate = useSpaceStore((s) => s.setSelectedDate);
   const demoDate = useSpaceStore((s) => s.demoDate);
   const demoTime = useSpaceStore((s) => s.demoTime);
+  const maxBookableDate = shiftDate(demoDate, BUSINESS_RULES.MAX_ADVANCE_DAYS - 1);
   const error = useSpaceStore((s) => s.error);
   const refreshData = useSpaceStore((s) => s.refreshData);
 
@@ -73,8 +74,9 @@ export function RoomDetailPage() {
         <div className="inline-flex h-8 items-center rounded-lg border border-zinc-200 bg-white px-0.5">
           <button
             type="button"
+            disabled={selectedDate <= demoDate}
             onClick={() => setSelectedDate(shiftDate(selectedDate, -1))}
-            className="inline-flex h-6 w-6 items-center justify-center rounded text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+            className="inline-flex h-6 w-6 items-center justify-center rounded text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-35"
             aria-label="前一天"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
@@ -84,8 +86,9 @@ export function RoomDetailPage() {
           </span>
           <button
             type="button"
+            disabled={selectedDate >= maxBookableDate}
             onClick={() => setSelectedDate(shiftDate(selectedDate, 1))}
-            className="inline-flex h-6 w-6 items-center justify-center rounded text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+            className="inline-flex h-6 w-6 items-center justify-center rounded text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-35"
             aria-label="后一天"
           >
             <ChevronRight className="h-3.5 w-3.5" />

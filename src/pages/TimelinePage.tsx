@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
-import { STATUS_META } from '@/config/rules';
+import { BUSINESS_RULES, STATUS_META } from '@/config/rules';
 import { formatReadableDate, shiftDate } from '@/lib/time';
 import { useSpaceStore } from '@/store/useSpaceStore';
 import type { Reservation, Room } from '@/types/domain';
@@ -19,6 +19,7 @@ export function TimelinePage() {
   const setSelectedDate = useSpaceStore((s) => s.setSelectedDate);
   const demoDate = useSpaceStore((s) => s.demoDate);
   const demoTime = useSpaceStore((s) => s.demoTime);
+  const maxBookableDate = shiftDate(demoDate, BUSINESS_RULES.MAX_ADVANCE_DAYS - 1);
   const error = useSpaceStore((s) => s.error);
   const refreshData = useSpaceStore((s) => s.refreshData);
 
@@ -59,8 +60,9 @@ export function TimelinePage() {
           <div className="inline-flex h-9 items-center rounded-lg border border-zinc-200 bg-white px-0.5">
             <button
               type="button"
+              disabled={selectedDate <= demoDate}
               onClick={() => setSelectedDate(shiftDate(selectedDate, -1))}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-35"
               aria-label="前一天"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -68,16 +70,23 @@ export function TimelinePage() {
             <input
               type="date"
               aria-label="选择日期"
+              min={demoDate}
+              max={maxBookableDate}
               value={selectedDate}
               onChange={(e) => {
-                if (e.target.value) setSelectedDate(e.target.value);
+                const v = e.target.value;
+                if (!v) return;
+                if (v < demoDate) setSelectedDate(demoDate);
+                else if (v > maxBookableDate) setSelectedDate(maxBookableDate);
+                else setSelectedDate(v);
               }}
               className="bg-transparent px-1.5 text-xs font-medium text-zinc-900 focus:outline-none tabular-nums"
             />
             <button
               type="button"
+              disabled={selectedDate >= maxBookableDate}
               onClick={() => setSelectedDate(shiftDate(selectedDate, 1))}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-35"
               aria-label="后一天"
             >
               <ChevronRight className="h-4 w-4" />

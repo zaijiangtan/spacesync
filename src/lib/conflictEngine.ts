@@ -4,6 +4,7 @@ import {
   isValidDateString,
   parseTimeToMinutes,
   formatMinutesToTime,
+  shiftDate,
 } from '@/lib/time';
 import type {
   BookingDraft,
@@ -177,6 +178,15 @@ export function validateBookingDraft(
       code: 'INVALID_DATE',
       message: '请选择有效的预约日期',
     });
+  } else if (options.nowDate) {
+    const maxDate = shiftDate(options.nowDate, BUSINESS_RULES.MAX_ADVANCE_DAYS - 1);
+    if (draft.date > maxDate) {
+      issues.push({
+        field: 'date',
+        code: 'DATE_OUT_OF_RANGE',
+        message: `最多可预约 ${BUSINESS_RULES.MAX_ADVANCE_DAYS} 天内的时段（最晚可约 ${maxDate}）`,
+      });
+    }
   }
 
   const trimmedTitle = draft.title.trim();

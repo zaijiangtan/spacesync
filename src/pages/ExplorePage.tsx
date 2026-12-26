@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { BUSINESS_RULES } from '@/config/rules';
 import { calculateOverviewMetrics } from '@/lib/stats';
 import { formatReadableDate, shiftDate } from '@/lib/time';
 import { useSpaceStore } from '@/store/useSpaceStore';
@@ -23,8 +24,10 @@ export function ExplorePage() {
   const rooms = useSpaceStore((s) => s.rooms);
   const reservations = useSpaceStore((s) => s.reservations);
   const currentUser = useSpaceStore((s) => s.currentUser);
+  const demoDate = useSpaceStore((s) => s.demoDate);
   const selectedDate = useSpaceStore((s) => s.selectedDate);
   const setSelectedDate = useSpaceStore((s) => s.setSelectedDate);
+  const maxBookableDate = shiftDate(demoDate, BUSINESS_RULES.MAX_ADVANCE_DAYS - 1);
   const isLoading = useSpaceStore((s) => s.isLoading);
   const error = useSpaceStore((s) => s.error);
   const refreshData = useSpaceStore((s) => s.refreshData);
@@ -103,8 +106,9 @@ export function ExplorePage() {
               <div className="inline-flex h-9 items-center rounded-[3px] border border-white/25 bg-white/10 px-0.5 backdrop-blur-sm">
                 <button
                   type="button"
+                  disabled={selectedDate <= demoDate}
                   onClick={() => setSelectedDate(shiftDate(selectedDate, -1))}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-[2px] text-white/80 hover:bg-white/15 hover:text-white"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-[2px] text-white/80 hover:bg-white/15 hover:text-white disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent"
                   aria-label="前一天"
                 >
                   <ChevronLeft className="h-4 w-4" />
@@ -114,8 +118,9 @@ export function ExplorePage() {
                 </span>
                 <button
                   type="button"
+                  disabled={selectedDate >= maxBookableDate}
                   onClick={() => setSelectedDate(shiftDate(selectedDate, 1))}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-[2px] text-white/80 hover:bg-white/15 hover:text-white"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-[2px] text-white/80 hover:bg-white/15 hover:text-white disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent"
                   aria-label="后一天"
                 >
                   <ChevronRight className="h-4 w-4" />

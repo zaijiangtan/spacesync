@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { BUSINESS_RULES } from '@/config/rules';
 import { validateBookingDraft } from '@/lib/conflictEngine';
-import { generateTimeOptions } from '@/lib/time';
+import { generateTimeOptions, shiftDate } from '@/lib/time';
 import { useSpaceStore } from '@/store/useSpaceStore';
 import type { Reservation, Room } from '@/types/domain';
 import { Modal } from '@/components/ui/Modal';
@@ -223,6 +223,8 @@ export function BookingModal({
             <input
               id="booking-date"
               type="date"
+              min={demoDate}
+              max={shiftDate(demoDate, BUSINESS_RULES.MAX_ADVANCE_DAYS - 1)}
               value={date}
               onChange={(e) => setDate(e.target.value)}
               className="h-9 w-full rounded-[3px] border border-[#e0e0e0] bg-white px-3 text-sm text-[#222222] transition-colors hover:border-[#930a41]/60 focus:border-[#930a41] focus:outline-none focus:ring-2 focus:ring-[#930a41]/10 tabular-nums"

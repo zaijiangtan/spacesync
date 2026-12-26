@@ -310,4 +310,27 @@ describe('check-in window and auto-release rules', () => {
     expect(code).toMatch(/^\d{4}$/);
     expect(exclude.has(code)).toBe(false);
   });
+
+  it('enforces max 3-day advance booking window (today + 2 days)', () => {
+    const baseDraft = {
+      roomId: sampleRoom.id,
+      startTime: '14:00',
+      endTime: '15:00',
+      title: '预约窗口测试',
+      purpose: '',
+      attendees: 4,
+    };
+    const day3 = validateBookingDraft({ ...baseDraft, date: '2026-12-28' }, sampleRoom, [], {
+      nowDate: '2026-12-26',
+      nowTime: '10:00',
+    });
+    expect(day3.valid).toBe(true);
+
+    const day4 = validateBookingDraft({ ...baseDraft, date: '2026-12-29' }, sampleRoom, [], {
+      nowDate: '2026-12-26',
+      nowTime: '10:00',
+    });
+    expect(day4.valid).toBe(false);
+    expect(day4.issues.some((i) => i.code === 'DATE_OUT_OF_RANGE')).toBe(true);
+  });
 });

@@ -118,6 +118,7 @@ export interface ValidationIssue {
     | 'INVALID_ATTENDEES'
     | 'EXCEEDS_CAPACITY'
     | 'INVALID_DATE'
+    | 'DATE_OUT_OF_RANGE'
     | 'PAST_SLOT';
   message: string;
 }

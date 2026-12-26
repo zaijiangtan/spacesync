@@ -11,6 +11,8 @@ export const BUSINESS_RULES = {
   CHECK_IN_EARLY_MINUTES: 30,
   /** 开始后多久未签到触发自动释放（分钟） */
   CHECK_IN_GRACE_MINUTES: 15,
+  /** 最多可预约含今天在内的连续天数（3 天 = 今天/明天/后天） */
+  MAX_ADVANCE_DAYS: 3,
   /** 冲突时最多推荐的空闲时段数量 */
   MAX_SUGGESTIONS: 3,
 } as const;

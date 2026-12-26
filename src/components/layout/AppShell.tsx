@@ -334,7 +334,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   SpaceSync · 校园场地预约
                 </p>
                 <p className="mt-0.5 text-xs text-[#78716c]">
-                  开放时间 08:00–22:00 · 开始后 15 分钟内请完成现场签到
+                  开放时间 08:00–22:00 · 支持预约 3 天内时段 · 开始后 15 分钟内请完成现场签到
                 </p>
               </div>
             </div>
