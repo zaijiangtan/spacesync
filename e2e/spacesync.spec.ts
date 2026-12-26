@@ -132,12 +132,15 @@ test.describe('SpaceSync core workflows', () => {
     await expect(page.getByText('我的进行中预约')).toBeVisible();
     await expect(page.getByText('/ 4')).toBeVisible();
 
-    // 按时段反查 14:00–16:00 空房：A301 与 B204 已占用、A305 维护中应被过滤
+    // 按时段反查：当天 10:00 时不能再选过往时段 08:00
     await page.getByLabel('目标开始时段').click();
+    await expect(page.getByRole('option', { name: '08:00', exact: true })).toHaveCount(0);
+    // 选定 14:00 后自动顺延结束时间为 15:00，再改为 16:00
     await page.getByRole('option', { name: '14:00', exact: true }).click();
+    await expect(page.getByLabel('目标结束时段')).toContainText('15:00');
     await page.getByLabel('目标结束时段').click();
     await page.getByRole('option', { name: '16:00', exact: true }).click();
-    await expect(page.getByText('已筛选 14:00–16:00 无冲突且开放的场地')).toBeVisible();
+    await expect(page.getByText('14:00–16:00 可约')).toBeVisible();
     await expect(page.getByText('致知楼 A301 研讨室')).toHaveCount(0);
     await expect(page.getByText('创新中心 B204 路演厅')).toHaveCount(0);
     await expect(page.getByText('致知楼 A305 讨论室')).toHaveCount(0);

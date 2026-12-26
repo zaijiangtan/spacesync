@@ -15,9 +15,15 @@ interface SelectProps {
   onChange: (value: string) => void;
   placeholder?: string;
   disabled?: boolean;
+  size?: 'sm' | 'md';
   className?: string;
   wrapperClassName?: string;
 }
+
+const SIZE_CLASSES: Record<'sm' | 'md', string> = {
+  sm: 'h-8 px-2.5 text-xs',
+  md: 'h-9 px-3 text-sm',
+};
 
 /**
  * 纯自定义下拉选择组件（无原生 <select>），彻底解决 macOS/WebKit 下文字贴顶与双箭头问题。
@@ -31,6 +37,7 @@ export function Select({
   onChange,
   placeholder = '请选择',
   disabled = false,
+  size = 'md',
   className,
   wrapperClassName,
 }: SelectProps) {
@@ -68,8 +75,9 @@ export function Select({
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
         className={cn(
-          'flex h-9 w-full items-center justify-between gap-2 rounded-[3px] border border-[#e0e0e0] bg-white px-3 text-left text-sm text-[#222222] transition-colors hover:border-[#930a41]/60 focus:border-[#930a41] focus:outline-none disabled:cursor-not-allowed disabled:bg-zinc-100 disabled:text-zinc-400',
-          open && 'border-[#930a41] ring-2 ring-[#930a41]/10',
+          'flex w-full items-center justify-between gap-2 rounded-[3px] border border-[#e0e0e0] bg-white text-left text-[#222222] transition-colors hover:border-[#9a1647]/60 focus:border-[#9a1647] focus:outline-none disabled:cursor-not-allowed disabled:bg-zinc-100 disabled:text-zinc-400',
+          SIZE_CLASSES[size],
+          open && 'border-[#9a1647] ring-2 ring-[#9a1647]/10',
           className,
         )}
       >

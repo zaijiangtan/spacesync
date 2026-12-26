@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { BUSINESS_RULES } from '@/config/rules';
 import { countUserActiveBookings, findConflictingReservations } from '@/lib/conflictEngine';
 import { calculateOverviewMetrics } from '@/lib/stats';
-import { formatReadableDate, shiftDate } from '@/lib/time';
+import { formatReadableDate, parseTimeToMinutes, shiftDate } from '@/lib/time';
 import { useSpaceStore } from '@/store/useSpaceStore';
 import type { Room } from '@/types/domain';
 import { RoomCard } from '@/components/rooms/RoomCard';
@@ -28,6 +28,7 @@ export function ExplorePage() {
   const reservations = useSpaceStore((s) => s.reservations);
   const currentUser = useSpaceStore((s) => s.currentUser);
   const demoDate = useSpaceStore((s) => s.demoDate);
+  const demoTime = useSpaceStore((s) => s.demoTime);
   const selectedDate = useSpaceStore((s) => s.selectedDate);
   const setSelectedDate = useSpaceStore((s) => s.setSelectedDate);
   const maxBookableDate = shiftDate(demoDate, BUSINESS_RULES.MAX_ADVANCE_DAYS - 1);
@@ -37,6 +38,16 @@ export function ExplorePage() {
 
   const [filter, setFilter] = useState<RoomFilterValue>(INITIAL_FILTER);
   const [bookingRoomId, setBookingRoomId] = useState<string | null>(null);
+
+  // 若切回今天或系统时间推进后，已选目标时段变成过去时间，则自动清除避免筛选出不可约时段
+  useEffect(() => {
+    if (selectedDate !== demoDate || !filter.slotStart) return;
+    const chosenStart = parseTimeToMinutes(filter.slotStart);
+    const nowMin = parseTimeToMinutes(demoTime);
+    if (chosenStart !== null && nowMin !== null && chosenStart < nowMin) {
+      setFilter((prev) => ({ ...prev, slotStart: '', slotEnd: '' }));
+    }
+  }, [selectedDate, demoDate, demoTime, filter.slotStart]);
 
   const buildings = useMemo(() => Array.from(new Set(rooms.map((r) => r.building))), [rooms]);
 
@@ -216,6 +227,9 @@ export function ExplorePage() {
       <RoomFilterBar
         value={filter}
         buildings={buildings}
+        selectedDate={selectedDate}
+        nowDate={demoDate}
+        nowTime={demoTime}
         onChange={setFilter}
         onReset={() => setFilter(INITIAL_FILTER)}
         totalMatched={filteredRooms.length}
