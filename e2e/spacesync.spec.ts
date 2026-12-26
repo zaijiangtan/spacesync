@@ -39,15 +39,25 @@ test.describe('SpaceSync core workflows', () => {
     await expect(page.getByRole('heading', { name: 'E2E 即约即得验证会' })).toBeVisible();
   });
 
-  test('流程 2：门口签到码防剧透、错码拦截、推进时间自动释放与管理端恢复开放', async ({ page }) => {
+  test('流程 2：每笔预约独立签到码防剧透、错码拦截、核销成功与管理端恢复开放', async ({ page }) => {
+    // 管理员在「场地管理」可核验各笔待签预约的专属签到码（互不重复）
+    await page.getByRole('button', { name: '打开账号与设置菜单' }).click();
+    await page.getByRole('button', { name: /张明远/ }).click();
+    await page.getByRole('link', { name: '场地管理' }).click();
+    await expect(page.getByRole('heading', { name: /待签到预约签到码/ })).toBeVisible();
+    await expect(page.getByText('4821').first()).toBeVisible();
+    await expect(page.getByText('6392').first()).toBeVisible();
+
+    // 切回普通用户验证卡片与弹窗不剧透签到码
+    await page.getByRole('button', { name: '打开账号与设置菜单' }).click();
+    await page.getByRole('button', { name: /林知夏/ }).click();
     await page
       .getByRole('navigation', { name: '主导航' })
       .getByRole('link', { name: '我的预约' })
       .click();
-    // 卡片与弹窗中不剧透签到码
     await expect(page.getByText('4821')).toHaveCount(0);
 
-    // 10:00 时 res-1001 (A301 10:00–11:30) 正处签到窗口内，输错码应拦截，输对门口码 4821 成功
+    // 10:00 时 res-1001 (A301 10:00–11:30) 正处签到窗口内，输错码拦截，输对专属码 4821 成功
     const activeCard = page.locator('div').filter({ hasText: '可签到（截止 10:15）' }).last();
     await page
       .getByRole('heading', { name: 'Web 编程课程汇报彩排' })
@@ -64,11 +74,10 @@ test.describe('SpaceSync core workflows', () => {
     await page.getByRole('button', { name: '确认签到' }).click();
     await expect(page.getByText('签到成功')).toBeVisible();
 
-    // 管理员视角：可见各场地门口签到码、可恢复维护中场地 A305、并测试异常恢复
+    // 管理员视角：恢复维护中场地 A305、并测试异常恢复
     await page.getByRole('button', { name: '打开账号与设置菜单' }).click();
     await page.getByRole('button', { name: /张明远/ }).click();
     await page.getByRole('link', { name: '场地管理' }).click();
-    await expect(page.getByText('4821')).toBeVisible();
     await page.getByRole('button', { name: '恢复开放' }).click();
     await expect(page.getByText('A305 已恢复开放')).toBeVisible();
 
@@ -84,7 +93,7 @@ test.describe('SpaceSync core workflows', () => {
     await page.getByRole('button', { name: '关闭网络异常模拟' }).click();
     await page.getByRole('button', { name: '打开账号与设置菜单' }).click();
     await page.getByRole('button', { name: '重试' }).click();
-    await expect(page.getByRole('heading', { name: '场地状态与门口签到码' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '场地开放状态' })).toBeVisible();
   });
 
   test('快进时间：连点两次 +10 分钟越过截止点自动释放逾期预约', async ({ page }) => {

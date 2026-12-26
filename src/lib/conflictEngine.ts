@@ -358,7 +358,11 @@ export function findExpiredUncheckedReservations(
   });
 }
 
-/** 生成 4 位数字签到核销码 */
-export function generateCheckInCode(): string {
+/** 生成 4 位数字签到核销码（可传入需避开的已有码，保证同日同场地不重复） */
+export function generateCheckInCode(excludeCodes: ReadonlySet<string> = new Set()): string {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const candidate = String(Math.floor(1000 + Math.random() * 9000));
+    if (!excludeCodes.has(candidate)) return candidate;
+  }
   return String(Math.floor(1000 + Math.random() * 9000));
 }

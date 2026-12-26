@@ -10,8 +10,8 @@ export interface MockDatabaseState {
   demoTime: string;
 }
 
-const DB_VERSION = 2;
-const STORAGE_KEY = 'spacesync.db.v2';
+const DB_VERSION = 3;
+const STORAGE_KEY = 'spacesync.db.v3';
 
 export function createSeedRooms(): Room[] {
   return [
@@ -155,7 +155,7 @@ export function createSeedReservations(demoDate: string = DEFAULT_DEMO_DATE): Re
       startTime: '14:00',
       endTime: '16:00',
       status: 'approved',
-      checkInCode: '4821',
+      checkInCode: '6392',
       createdAt: `${prevDate}T16:10:00`,
       updatedAt: `${prevDate}T16:10:00`,
     },
@@ -172,7 +172,7 @@ export function createSeedReservations(demoDate: string = DEFAULT_DEMO_DATE): Re
       startTime: '16:30',
       endTime: '18:00',
       status: 'approved',
-      checkInCode: '4821',
+      checkInCode: '2754',
       createdAt: `${demoDate}T08:15:00`,
       updatedAt: `${demoDate}T08:15:00`,
     },
@@ -207,7 +207,7 @@ export function createSeedReservations(demoDate: string = DEFAULT_DEMO_DATE): Re
       startTime: '15:00',
       endTime: '17:00',
       status: 'approved',
-      checkInCode: '9104',
+      checkInCode: '5519',
       createdAt: `${demoDate}T09:05:00`,
       updatedAt: `${demoDate}T09:05:00`,
     },
@@ -242,7 +242,7 @@ export function createSeedReservations(demoDate: string = DEFAULT_DEMO_DATE): Re
       startTime: '13:00',
       endTime: '14:30',
       status: 'approved',
-      checkInCode: '7340',
+      checkInCode: '3208',
       createdAt: `${prevDate}T20:10:00`,
       updatedAt: `${prevDate}T20:10:00`,
     },
@@ -277,7 +277,7 @@ export function createSeedReservations(demoDate: string = DEFAULT_DEMO_DATE): Re
       startTime: '18:30',
       endTime: '20:30',
       status: 'approved',
-      checkInCode: '5093',
+      checkInCode: '6417',
       createdAt: `${demoDate}T08:40:00`,
       updatedAt: `${demoDate}T08:40:00`,
     },
@@ -311,7 +311,7 @@ export function createSeedReservations(demoDate: string = DEFAULT_DEMO_DATE): Re
       startTime: '10:00',
       endTime: '11:30',
       status: 'cancelled',
-      checkInCode: '4821',
+      checkInCode: '2196',
       createdAt: `${demoDate}T07:50:00`,
       updatedAt: `${demoDate}T08:30:00`,
     },

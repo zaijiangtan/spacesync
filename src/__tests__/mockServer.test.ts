@@ -36,7 +36,8 @@ describe('mockServer atomic rules and state machine', () => {
       },
     });
     expect(created.status).toBe('approved');
-    expect(created.checkInCode).toBe('4821'); // matches A301 doorCode
+    expect(created.checkInCode).toMatch(/^\d{4}$/);
+    const originalCode = created.checkInCode;
 
     // 另一用户尝试预约重叠时段应返回 409 冲突
     expect(() =>
@@ -70,16 +71,21 @@ describe('mockServer atomic rules and state machine', () => {
     });
     expect(moved.startTime).toBe('12:00');
     expect(moved.status).toBe('approved');
+    // 改期后重新生成独立签到码，旧码作废
+    expect(moved.checkInCode).toMatch(/^\d{4}$/);
+    expect(moved.checkInCode).not.toBe(originalCode);
 
     // 取消后释放时段
     const cancelled = mockCancelReservation(moved.id, userLin);
     expect(cancelled.status).toBe('cancelled');
   });
 
-  it('validates door check-in code inside window and auto-releases when clock passes deadline', () => {
-    // res-1001 is A301 10:00–11:30 (doorCode 4821); window 09:30–10:15
-    expect(() => mockCheckInReservation('res-1001', '0000', userLin)).toThrowError(/不正确/);
-    const checked = mockCheckInReservation('res-1001', '4821', userLin);
+  it('validates per-booking unique check-in code inside window and auto-releases when overdue', () => {
+    // res-1001 is A301 10:00–11:30 with bound code 4821; window 09:30–10:15
+    const target = mockListReservations().find((r) => r.id === 'res-1001')!;
+    const wrongCode = target.checkInCode === '0000' ? '9999' : '0000';
+    expect(() => mockCheckInReservation('res-1001', wrongCode, userLin)).toThrowError(/不正确/);
+    const checked = mockCheckInReservation('res-1001', target.checkInCode, userLin);
     expect(checked.status).toBe('checked_in');
 
     // 重置并推进时间到 10:20（超过 10:15），无需手动扫描即自动释放

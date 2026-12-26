@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   findConflictingReservations,
   findExpiredUncheckedReservations,
+  generateCheckInCode,
   getCheckInWindowState,
   suggestAvailableSlots,
   validateBookingDraft,
@@ -301,5 +302,12 @@ describe('check-in window and auto-release rules', () => {
     ];
     const expired = findExpiredUncheckedReservations(list, '2026-12-26', '10:20').map((r) => r.id);
     expect(expired).toEqual(['overdue', 'prev-day']);
+  });
+
+  it('generates distinct 4-digit check-in codes excluding existing codes', () => {
+    const exclude = new Set(['4821', '6392', '2754']);
+    const code = generateCheckInCode(exclude);
+    expect(code).toMatch(/^\d{4}$/);
+    expect(exclude.has(code)).toBe(false);
   });
 });

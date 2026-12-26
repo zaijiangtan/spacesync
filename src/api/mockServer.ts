@@ -144,6 +144,11 @@ export function mockCreateReservation({ draft, actor }: CreateReservationPayload
     });
   }
 
+  const existingCodes = new Set(
+    db.reservations
+      .filter((r) => r.roomId === room.id && r.date === draft.date)
+      .map((r) => r.checkInCode),
+  );
   const ts = nowIso(db.demoDate, db.demoTime);
   const created: Reservation = {
     id: nextId('res'),
@@ -158,7 +163,7 @@ export function mockCreateReservation({ draft, actor }: CreateReservationPayload
     startTime: draft.startTime,
     endTime: draft.endTime,
     status: 'approved',
-    checkInCode: room.doorCode || generateCheckInCode(),
+    checkInCode: generateCheckInCode(existingCodes),
     createdAt: ts,
     updatedAt: ts,
   };
@@ -238,7 +243,7 @@ export function mockRescheduleReservation({
     startTime: draft.startTime,
     endTime: draft.endTime,
     status: 'approved',
-    checkInCode: room.doorCode || target.checkInCode,
+    checkInCode: generateCheckInCode(new Set([target.checkInCode])),
     updatedAt: nowIso(db.demoDate, db.demoTime),
   };
 
@@ -407,12 +412,11 @@ export function mockCheckInReservation(
     });
   }
   const room = db.rooms.find((r) => r.id === target.roomId);
-  const expectedCode = room?.doorCode ?? target.checkInCode;
-  if (code.trim() !== expectedCode) {
+  if (code.trim() !== target.checkInCode) {
     throw new ApiError({
       code: 'INVALID_CHECK_IN_CODE',
       status: 400,
-      message: '签到码不正确，请核对教室门口显示屏上的 4 位数字',
+      message: '签到码不正确，请核对本次预约对应的 4 位签到码',
     });
   }
 
