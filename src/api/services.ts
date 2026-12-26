@@ -61,7 +61,7 @@ export const spaceApi = {
     options?: RequestOptions,
   ) => executeRequest(() => mockUpdateRoomStatus(roomId, status, actor), options),
   updateDemoClock: (demoDate: string, demoTime: string, options?: RequestOptions) =>
-    executeRequest(() => mockUpdateDemoClock(demoDate, demoTime), { ...options, delayMs: 60 }),
+    executeRequest(() => mockUpdateDemoClock(demoDate, demoTime), { ...options, delayMs: 0 }),
   resetDemo: (options?: RequestOptions) =>
-    executeRequest(() => mockResetDemo(), { ...options, delayMs: 120 }),
+    executeRequest(() => mockResetDemo(), { ...options, delayMs: 0 }),
 };

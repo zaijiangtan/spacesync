@@ -6,6 +6,8 @@ import { DEFAULT_DEMO_DATE, DEFAULT_DEMO_TIME, MOCK_USERS } from '@/config/rules
 import { formatMinutesToTime, parseTimeToMinutes, shiftDate } from '@/lib/time';
 import type { BookingDraft, Reservation, ReservationLog, Room, User } from '@/types/domain';
 
+const initialSnapshot = mockGetBootstrap();
+
 export type ToastType = 'success' | 'error' | 'info' | 'warning';
 
 export interface ToastMessage {
@@ -62,18 +64,18 @@ function makeToastId(): string {
 }
 
 export const useSpaceStore = create<SpaceState>((set, get) => ({
-  rooms: [],
-  reservations: [],
-  logs: [],
+  rooms: initialSnapshot.rooms,
+  reservations: initialSnapshot.reservations,
+  logs: initialSnapshot.logs,
   currentUser: MOCK_USERS[0],
-  selectedDate: DEFAULT_DEMO_DATE,
-  demoDate: DEFAULT_DEMO_DATE,
-  demoTime: DEFAULT_DEMO_TIME,
+  selectedDate: initialSnapshot.demoDate || DEFAULT_DEMO_DATE,
+  demoDate: initialSnapshot.demoDate || DEFAULT_DEMO_DATE,
+  demoTime: initialSnapshot.demoTime || DEFAULT_DEMO_TIME,
   faultInjection: false,
   isLoading: false,
   isMutating: false,
   error: null,
-  initialized: false,
+  initialized: true,
   toasts: [],
 
   pushToast: (toast) => {
@@ -94,7 +96,7 @@ export const useSpaceStore = create<SpaceState>((set, get) => ({
     if (get().initialized && !force) return;
     set({ isLoading: true, error: null });
     try {
-      const db = await spaceApi.bootstrap({ delayMs: 140 });
+      const db = await spaceApi.bootstrap({ delayMs: 0 });
       set({
         rooms: db.rooms,
         reservations: db.reservations,
@@ -113,7 +115,7 @@ export const useSpaceStore = create<SpaceState>((set, get) => ({
   refreshData: async () => {
     set({ isLoading: true, error: null });
     try {
-      const db = await spaceApi.bootstrap({ delayMs: 160 });
+      const db = await spaceApi.bootstrap({ delayMs: 0 });
       set({
         rooms: db.rooms,
         reservations: db.reservations,

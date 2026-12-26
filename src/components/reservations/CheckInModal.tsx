@@ -95,9 +95,7 @@ export function CheckInModal({ reservation, onClose }: CheckInModalProps) {
               className="h-10 w-full rounded-[3px] border border-[#e0e0e0] bg-white pr-3 pl-9 font-mono text-sm tracking-widest transition-colors hover:border-[#930a41]/60 focus:border-[#930a41] focus:outline-none focus:ring-2 focus:ring-[#930a41]/10 disabled:cursor-not-allowed disabled:bg-zinc-100 disabled:text-zinc-400"
             />
           </div>
-          <p className="mt-1.5 text-[11px] text-[#777777]">
-            签到码显示在对应教室门口电子屏上（管理端「场地管理」可查看各场地当前门口码）。
-          </p>
+          <p className="mt-1.5 text-[11px] text-[#777777]">签到码显示在对应教室门口电子屏上。</p>
         </div>
 
         {error && (

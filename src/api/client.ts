@@ -9,7 +9,7 @@ export interface RequestOptions {
   signal?: AbortSignal;
 }
 
-const DEFAULT_DELAY_MS = 180;
+const DEFAULT_DELAY_MS = 0;
 const DEFAULT_TIMEOUT_MS = 5000;
 
 let faultInjectionEnabled = false;
